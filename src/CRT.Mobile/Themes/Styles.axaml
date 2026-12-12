@@ -1,0 +1,177 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- App.axaml includes this, and so does the tests' app (tests/CRT.Mobile.Tests/Shared/UiTest.cs),
+         so a test's controls look and are laid out as the phone's are. -->
+
+    <!-- The desktop's palette for Avalonia's own controls (its FluentTheme.Palettes): its blue
+         accent in the light theme, copper and browns in the dark. -->
+    <Fluent2Theme>
+        <Fluent2Theme.Palettes>
+            <ColorPaletteResources x:Key="Light" Accent="#2A78D6" />
+            <ColorPaletteResources x:Key="Dark"
+                                   RegionColor="#201C1A"
+                                   BaseHigh="#E8E0DA"
+                                   BaseLow="#3E342F"
+                                   BaseMedium="#A3938A"
+                                   ChromeLow="#1E1815"
+                                   ChromeMedium="#261E1A"
+                                   ChromeWhite="White"
+                                   Accent="#B87352" />
+        </Fluent2Theme.Palettes>
+    </Fluent2Theme>
+
+    <!-- A page's title under the board it is on (MainView.PageTitle): the title a little smaller
+         than the bar's 24 points, so the two lines fit its 40, and the board's line smaller still,
+         in the desktop's muted text colour. -->
+    <Style Selector="TextBlock.underSubtitle">
+        <Setter Property="FontSize" Value="20" />
+    </Style>
+    <Style Selector="TextBlock.subtitle">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{DynamicResource Text_Muted_Fg}" />
+    </Style>
+
+    <!-- Every page on the desktop's background, in its text colour. -->
+    <Style Selector="ContentPage">
+        <Setter Property="Background" Value="{DynamicResource Bg}" />
+        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+    </Style>
+
+    <!-- A tappable row of a list: the whole width, text on the left, a line under it - the
+         desktop's table rows: its line, and its row colour while a finger is on it. -->
+    <Style Selector="Button.row">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="16,12" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Table_BorderRowLine}" />
+        <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Button.row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Table_BorderRowLine}" />
+    </Style>
+    <Style Selector="Button.row:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Table_RowHover_Bg}" />
+        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Table_BorderRowLine}" />
+    </Style>
+    <Style Selector="TextBlock.rowTitle">
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.rowDetail">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{DynamicResource Text_Muted_Fg}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- A row inside a panel that has its own margins: no padding at the sides. -->
+    <Style Selector="Button.row.compact">
+        <Setter Property="Padding" Value="0,10" />
+    </Style>
+
+    <!-- The end of a row that folds something open under it (About's Privacy): pointing on, and
+         down while open. -->
+    <Style Selector="TextBlock.chevron">
+        <Setter Property="Text" Value="›" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="Opacity" Value="0.5" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="RenderTransform" Value="rotate(0deg)" />
+    </Style>
+    <Style Selector="TextBlock.chevron.open">
+        <Setter Property="RenderTransform" Value="rotate(90deg)" />
+    </Style>
+
+    <!-- A section's heading in the component panel. -->
+    <Style Selector="TextBlock.section">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Text_Muted_Fg}" />
+        <Setter Property="Margin" Value="0,16,0,4" />
+    </Style>
+
+    <!-- Side-by-side choices (PAL and NTSC): the chosen one in its region's colours, set where
+         they are shown (ComponentPanelView), as the desktop's region buttons are. -->
+    <Style Selector="Button.choice">
+        <Setter Property="MinWidth" Value="72" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="14" />
+    </Style>
+
+    <!-- A pin with an oscilloscope baseline says so under its reading: small, in the accent colour
+         a link has, without a fill - there to be seen, not to take the eye from the readings
+         (owner request, 2026-12-11: the old filled badge "takes too much focus"). -->
+    <Style Selector="TextBlock.baselineMark">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+    </Style>
+
+    <!-- A text box (the feedback sheet's) in the desktop's form colours, and the same when touched
+         or typed in - as the desktop's App.axaml has it. -->
+    <Style Selector="TextBox">
+        <Setter Property="Background" Value="{DynamicResource Form_Bg}" />
+        <Setter Property="Foreground" Value="{DynamicResource Form_Fg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Form_Border}" />
+        <!-- The example in an empty box in the muted text colour: in the dark theme it was as bright
+             as typed text. -->
+        <Setter Property="PlaceholderForeground" Value="{DynamicResource Text_Muted_Fg}" />
+    </Style>
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource Form_Bg}" />
+    </Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource Form_Bg}" />
+    </Style>
+    <Style Selector="TextBox:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource Form_Fg}" />
+    </Style>
+    <Style Selector="TextBox:focus">
+        <Setter Property="Background" Value="{DynamicResource Form_Bg}" />
+        <Setter Property="Foreground" Value="{DynamicResource Form_Fg}" />
+    </Style>
+
+    <!-- A button in the page's top bar: no fill of its own. -->
+    <Style Selector="Button.bar">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style Selector="Button.bar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <!-- Greyed when it cannot be used (the feedback sheet's Send with nothing written), without the
+         grey box the theme puts behind a disabled button. -->
+    <Style Selector="Button.bar:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <!-- Dimmed while pressed, as an iPhone's bar buttons are, not filled: "Clear" takes the bar's
+         whole height, and a grey box that tall flashed under the finger. -->
+    <Style Selector="Button.bar:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.bar:pressed">
+        <Setter Property="Opacity" Value="0.5" />
+    </Style>
+
+    <!-- A note over a picture (the traced nets, a picture still coming): the desktop's bar over
+         its schematic. -->
+    <Style Selector="Border.overPicture">
+        <Setter Property="Background" Value="{DynamicResource Schematics_TemporaryBar_Bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Schematics_TemporaryBar_Border}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Border.overPicture TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Schematics_TemporaryBar_Fg}" />
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+</Styles>

@@ -1,0 +1,56 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CRT.Mobile.ViewModels"
+             x:Class="CRT.Mobile.Views.FeedbackPage"
+             x:DataType="vm:FeedbackViewModel"
+             Header="{Binding}">
+    <!-- A sheet over the app (MainView.OpenSheetAsync), which has no navigation bar of its own:
+         its own row at the top instead - Cancel, its title, Send - as an iPhone writes a mail.
+         What is typed sits at the top, above where the keyboard comes up. -->
+    <Grid RowDefinitions="Auto,*">
+        <Border Background="{DynamicResource NavigationBarBackground}" BorderBrush="{DynamicResource Panel_Border}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto,*" Height="48" Margin="4,0">
+                <Button x:Name="CancelButton" Classes="bar" Content="Cancel" HorizontalAlignment="Left"
+                        Command="{Binding CloseCommand}" IsVisible="{Binding !IsSent}" />
+                <TextBlock Grid.Column="1" Text="Feedback" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button x:Name="SendButton" Grid.Column="2" Classes="bar" Content="Send" FontWeight="SemiBold" HorizontalAlignment="Right"
+                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                        Command="{Binding SendCommand}" IsVisible="{Binding !IsSent}" />
+                <Button x:Name="DoneButton" Grid.Column="2" Classes="bar" Content="Done" FontWeight="SemiBold" HorizontalAlignment="Right"
+                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                        Command="{Binding CloseCommand}" IsVisible="{Binding IsSent}" />
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="16,12,16,24" Spacing="4">
+                <StackPanel Spacing="4" IsVisible="{Binding !IsSent}">
+                    <TextBlock Classes="rowDetail" FontSize="12" Text="Your email address - optional, but needed for a reply" />
+                    <TextBox x:Name="EmailBox" Text="{Binding Email}" PlaceholderText="your.email@example.com"
+                             TextInputOptions.ContentType="Email" TextInputOptions.AutoCapitalization="False"
+                             IsEnabled="{Binding !IsSending}" />
+
+                    <TextBlock Classes="rowDetail" FontSize="12" Text="Your feedback" Margin="0,8,0,0" />
+                    <TextBox x:Name="FeedbackBox" Text="{Binding Text}" Height="180" AcceptsReturn="True" TextWrapping="Wrap"
+                             VerticalContentAlignment="Top" TextInputOptions.Multiline="True"
+                             PlaceholderText="A problem, a wish or a question - about the app or its data."
+                             IsEnabled="{Binding !IsSending}" />
+
+                    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsSending}" Margin="0,8,0,0" />
+                    <TextBlock Foreground="{DynamicResource Text_Fail_Fg}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="{Binding SendProblem}"
+                               IsVisible="{Binding SendProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                    <TextBlock Classes="rowDetail" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="Sent by email to the developer of Classic Repair Toolbox, with the app's version - nothing else. Your address is kept on this phone for next time." />
+                </StackPanel>
+
+                <StackPanel Spacing="6" IsVisible="{Binding IsSent}" Margin="0,24,0,0">
+                    <TextBlock Text="Thank you!" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Your feedback was sent. If you gave your email address, the answer comes there." />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</ContentPage>

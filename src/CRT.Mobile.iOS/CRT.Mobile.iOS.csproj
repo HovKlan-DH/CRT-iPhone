@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+  The iPhone app: it only starts CRT.Mobile. Its name on the home screen is in Info.plist; its
+  bundle id, version and build number are here.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+
+    <!--
+    The App Store's bundle id - it cannot change once the app is there. Here rather than in
+    Info.plist (where it would win over the command line), so a build for the developer's own
+    iPhone can give its own: -p:ApplicationId=dk.classic-repair-toolbox.crt.dev. That keeps a
+    free Apple ID's team from ever registering the real id, which the paid team needs.
+    -->
+    <ApplicationId>dk.classic-repair-toolbox.crt</ApplicationId>
+
+    <!--
+    The version people see is Directory.Build.props' Version, which the About page shows whole -
+    here only its numbers ("1.0.0" of "1.0.0-alpha.1"), as the App Store refuses any other
+    CFBundleShortVersionString. The build number must go up with every upload to App Store
+    Connect, even of the same version. Both here, not in Info.plist, where they would win over these.
+    -->
+    <ApplicationDisplayVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(Version)', '-.*', ''))</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+
+    <!--
+    The home-screen icon: AppIcon.icon, an Icon Composer icon - the desktop CRT's monitor as one
+    layer (tools/app-icon/make-icon.swift) and what goes behind it (icon.json) - which iOS 26 and
+    later draw in every home-screen style, clear and tinted too, and the build flattens for older
+    iOS versions. Without an icon the phone showed iOS's blank one.
+    -->
+    <AppIcon>AppIcon</AppIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.iOS" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CRT.Mobile\CRT.Mobile.csproj" />
+  </ItemGroup>
+</Project>

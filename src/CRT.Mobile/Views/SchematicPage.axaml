@@ -1,0 +1,75 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CRT.Mobile.ViewModels"
+             xmlns:views="using:CRT.Mobile.Views"
+             xmlns:controls="using:CRT.Mobile.Controls"
+             x:Class="CRT.Mobile.Views.SchematicPage"
+             x:DataType="vm:SchematicViewModel"
+             Header="{Binding}">
+    <!-- A component chosen: "Clear" at the top right lets it go (owner request, 2026-12-11) - the
+         one way, where the panel's own "Close" was before.
+
+         *** IT TAKES THE BAR'S WHOLE RIGHT END, TOP TO BOTTOM AND OUT TO THE SCREEN'S EDGE (owner
+         report, 2026-12-11: Clear "also navigates to the overview on schematic images"). *** The bar
+         goes back where it is tapped beside its buttons (MainView), and Clear was 30 points high in
+         the bar's 48 and stopped 8 short of the edge: a finger a little low, high or to its right
+         landed on the bar. The negative margin undoes the bar's own (NavigationPageTopBarMargin,
+         Themes/Resources.axaml). -->
+    <NavigationPage.TopCommandBar>
+        <Button x:Name="ClearButton" Classes="bar" Content="Clear" FontWeight="SemiBold"
+                Height="48" Margin="0,-4,-8,-4" Padding="16,0" VerticalContentAlignment="Center"
+                Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                Command="{Binding ClearSelectionCommand}" IsVisible="{Binding !ShowsHint}" />
+    </NavigationPage.TopCommandBar>
+
+    <Grid x:Name="Layout" RowDefinitions="Auto,*,Auto">
+        <views:StatusPanel Grid.Row="0" />
+
+        <!-- On the page's own background, as the desktop draws its schematic. -->
+        <controls:ZoomImage Grid.Row="1"
+                            Background="{DynamicResource Bg}"
+                            Source="{Binding Image}"
+                            Highlights="{Binding SelectedRects}"
+                            HighlightFill="{Binding HighlightFill}"
+                            HighlightStroke="{Binding HighlightStroke}"
+                            Traces="{Binding Traces}"
+                            CentreOn="{Binding CentreOn}"
+                            TapCommand="{Binding SelectAtCommand}" />
+
+        <!-- Over the top of the picture: the KiCad traces' state, and the nets traced by a tap,
+             with the way to let them all go. -->
+        <StackPanel Grid.Row="1" Margin="8" Spacing="6" VerticalAlignment="Top">
+            <Border Classes="overPicture" IsVisible="{Binding TraceNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Text="{Binding TraceNote}" TextWrapping="Wrap" />
+            </Border>
+            <Border x:Name="TracedBar" Classes="overPicture" IsVisible="{Binding ShowsTraced}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center"
+                            Content="Clear" Command="{Binding ClearTracedCommand}" />
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
+                        <Run Text="Traced: " FontWeight="SemiBold" /><Run Text="{Binding TracedText}" />
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- Nothing tapped yet: how to use the page. -->
+        <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Panel_Border}" IsVisible="{Binding ShowsHint}">
+            <TextBlock Classes="rowDetail"
+                       Margin="16,12"
+                       Text="{Binding Hint}" />
+        </Border>
+
+        <!-- The tapped component's panel, as tall as its handle is dragged (SchematicPage.axaml.cs). -->
+        <Border x:Name="Sheet" Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Panel_Border}"
+                Background="{DynamicResource Bg}" IsVisible="{Binding !ShowsHint}">
+            <DockPanel>
+                <Grid x:Name="Handle" DockPanel.Dock="Top" Height="40" Background="Transparent">
+                    <Border Width="44" Height="5" CornerRadius="3" Background="{DynamicResource Panel_Border}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+                <views:ComponentPanelView DataContext="{Binding Selected}" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</ContentPage>

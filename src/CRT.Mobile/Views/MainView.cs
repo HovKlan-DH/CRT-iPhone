@@ -1,0 +1,230 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.Input.GestureRecognizers;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using CRT.Mobile.Controls;
+using CRT.Mobile.Data;
+using CRT.Mobile.Logic;
+using CRT.Mobile.ViewModels;
+
+namespace CRT.Mobile.Views;
+
+// ###########################################################################################
+// THE APP'S NAVIGATION STACK: hardware, then board, then schematic, each page pushed on the
+// last. The back arrow, a tap anywhere on the bar at the top, and a swipe to the right go back
+// - the swipe on every page but the image viewer, where a sideways swipe changes picture. A
+// page popped off is disposed, so it stops loading and lets go of its pictures. A sheet (the
+// feedback) slides up over all of it, and is disposed when it closes.
+//
+// It also puts on what Settings chose: the theme - on the window, not the Application, so a
+// test's window never changes the theme of another test's - and what a tap gives, as a style
+// on every button and schematic in it (Logic/TapFeedback).
+// ###########################################################################################
+public sealed class MainView : NavigationPage, INavigator
+{
+    // A page's title in the bar (every page's Header is its view model), and over it, smaller,
+    // the board it is on (PageViewModel.Subtitle - owner request, 2026-12-11: "two lines (board
+    // should be smaller text)"; on top, as it "comes prior to the other information"); the title
+    // a little smaller then, so both fit the bar (the classes, Themes/Styles.axaml). Each line is
+    // made smaller until it fits the bar's width -
+    // never larger, and never cut off: the image viewer's title is the component's whole name
+    // ("U32 | Phase detector | 4044"), and the shipped boards' longest, 47 characters, ran past
+    // the edge of a 375-point iPhone at the bar's size. The dividers in the normal weight
+    // (DividedTitle). Set once, not bound: a page's titles never change, and the template is
+    // built anew for each page (no recycling).
+    private static readonly FuncDataTemplate<PageViewModel> PageTitle = new((page, _) =>
+    {
+        var title = new TextBlock();
+        DividedTitle.Fill(title, page.Title);
+        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+
+        if (page.Subtitle is { Length: > 0 } board)
+        {
+            title.Classes.Add("underSubtitle");
+            var over = new TextBlock { Classes = { "subtitle" } };
+            DividedTitle.Fill(over, board);
+            lines.Children.Add(MainView.Fitted(over));
+        }
+
+        lines.Children.Add(MainView.Fitted(title));
+        return lines;
+    }, supportsRecycling: false);
+
+    private readonly DataClient data;
+    private readonly PhoneSettings settings;
+    private readonly FeedbackSender feedback;
+    private readonly UsageReporter usage;
+    private Style? tapFeedback;
+
+    public MainView(DataClient data, PhoneSettings settings, FeedbackSender feedback, UsageReporter usage)
+    {
+        this.data = data;
+        this.settings = settings;
+        this.feedback = feedback;
+        this.usage = usage;
+        this.Popped += (_, e) => (e.Page?.DataContext as IDisposable)?.Dispose();
+        this.ModalPopped += (_, e) => (e.Modal.DataContext as IDisposable)?.Dispose();
+        this.Styles.Add(new Style(x => x.Is<Page>()) { Setters = { new Setter(Page.HeaderTemplateProperty, MainView.PageTitle) } });
+        this.ApplySettings();
+    }
+
+    public async Task OpenFileAsync(string path, string title)
+    {
+        if (PlatformOpener.Current is { } platform)
+            await platform.OpenFileAsync(path, title);
+        else if (TopLevel.GetTopLevel(this)?.Launcher is { } launcher)
+            await launcher.LaunchFileInfoAsync(new FileInfo(path));
+    }
+
+    public async Task OpenLinkAsync(Uri link)
+    {
+        if (PlatformOpener.Current is { } platform)
+            await platform.OpenLinkAsync(link);
+        else if (TopLevel.GetTopLevel(this)?.Launcher is { } launcher)
+            await launcher.LaunchUriAsync(link);
+    }
+
+    public void ApplySettings()
+    {
+        if (TopLevel.GetTopLevel(this) is { } window)
+            window.RequestedThemeVariant = AppTheme.VariantOf(this.settings.Theme);
+
+        // A style's setters are read once, so a new style replaces the last.
+        if (this.tapFeedback is not null)
+            this.Styles.Remove(this.tapFeedback);
+
+        // "tappable": any other control a tap does something on, which calls PerformFeedback itself.
+        this.tapFeedback = new Style(x => Selectors.Or(x.Is<Button>(), x.Is<ZoomImage>(), x.Class("tappable")))
+        {
+            Setters = { new Setter(PlatformFeedback.FeedbackTypeProperty, TapFeedback.TypeOf(this.settings.TapSound, this.settings.TapVibration)) },
+        };
+        this.Styles.Add(this.tapFeedback);
+
+        // Usage statistics turned off: what still waits to be sent goes.
+        this.usage.Apply();
+    }
+
+    public async Task OpenAsync(PageViewModel page)
+    {
+        Page view = MainView.PageFor(page);
+        await this.PushAsync(view);
+
+        // PushAsync does nothing while another page is still sliding in (a double tap).
+        if (this.CurrentPage != view)
+        {
+            page.Dispose();
+            return;
+        }
+
+        await page.LoadCommand.ExecuteAsync(null);
+    }
+
+    public async Task OpenSheetAsync(PageViewModel page)
+    {
+        Page view = MainView.PageFor(page);
+        await this.PushModalAsync(view);
+
+        // Nothing is pushed while another page is still sliding in.
+        if (!this.ModalStack.Contains(view))
+        {
+            page.Dispose();
+            return;
+        }
+
+        await page.LoadCommand.ExecuteAsync(null);
+    }
+
+    public async Task CloseSheetAsync(PageViewModel page)
+    {
+        if (this.ModalStack.Count > 0 && this.ModalStack[^1].DataContext == page)
+            await this.PopModalAsync();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        // On the image viewer a sideways swipe goes to the picture before or after; on every other
+        // page, one to the right goes back.
+        //
+        // *** IsGestureEnabled ALONE LEFT THE IMAGE VIEWER'S BAR DEAF TO SWIPES (2026-12-11). ***
+        // It only stops the swipe going back: the swipe-back's recogniser still took every finger
+        // that moved sideways, and a finger a recogniser takes is never heard lifting by anything
+        // else - so on the iPhone a swipe on the bar did nothing. Off, the recogniser takes none.
+        if (change.Property == Page.CurrentPageProperty)
+        {
+            bool swipesBack = this.CurrentPage is not ImageViewerPage;
+            this.IsGestureEnabled = swipesBack;
+
+            foreach (SwipeGestureRecognizer swipeBack in this.GestureRecognizers.OfType<SwipeGestureRecognizer>())
+                swipeBack.IsEnabled = swipesBack;
+        }
+    }
+
+    // The whole bar at the top goes back, not only its arrow (owner request, 2026-12-11): a tap on
+    // the page's title, or beside it, does what the arrow does. A button in the bar - the arrow
+    // itself, the gear - does its own.
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+
+        if (e.NameScope.Find<Decorator>("PART_NavigationBar") is not { } bar || e.NameScope.Find<Button>("PART_BackButton") is not { } back)
+            return;
+
+        bar.Tapped += (_, tapped) =>
+        {
+            bool onButton = (tapped.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(v => v != bar).OfType<Button>().Any() ?? false;
+
+            if (onButton || !back.IsEffectivelyVisible || !this.CanGoBack)
+                return;
+
+            tapped.Handled = true;
+            back.PerformFeedback(FeedbackAction.Click);
+            _ = this.PopAsync();
+        };
+    }
+
+    protected override async void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        this.ApplySettings();
+
+        if (this.CurrentPage is null)
+        {
+            var hardware = new HardwareListViewModel(this.data, this, this.settings, this.feedback, this.usage);
+            await this.OpenAsync(hardware);
+#if DEBUG
+            await StartShortcut.OpenAsync(hardware, this);
+#endif
+        }
+    }
+
+    private static Page PageFor(PageViewModel page) => page switch
+    {
+        HardwareListViewModel => new HardwareListPage { DataContext = page },
+        BoardListViewModel => new BoardListPage { DataContext = page },
+        BoardViewModel => new BoardPage { DataContext = page },
+        SchematicViewModel => new SchematicPage { DataContext = page },
+        ImageViewerViewModel => new ImageViewerPage { DataContext = page },
+        SettingsViewModel => new SettingsPage { DataContext = page },
+        AboutViewModel => new AboutPage { DataContext = page },
+        LicenceViewModel => new LicencePage { DataContext = page },
+        FeedbackViewModel => new FeedbackPage { DataContext = page },
+        _ => throw new ArgumentException($"No page shows a {page.GetType().Name}.", nameof(page)),
+    };
+
+    // A line of the title made smaller until it fits the bar's width, never larger.
+    private static Viewbox Fitted(Control line) => new()
+    {
+        StretchDirection = StretchDirection.DownOnly,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        Child = line,
+    };
+}

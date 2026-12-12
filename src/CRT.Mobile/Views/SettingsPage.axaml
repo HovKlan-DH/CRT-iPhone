@@ -1,0 +1,77 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CRT.Mobile.ViewModels"
+             x:Class="CRT.Mobile.Views.SettingsPage"
+             x:DataType="vm:SettingsViewModel"
+             Header="{Binding}">
+    <ContentPage.Resources>
+        <!-- The switches end their rows, labels to the left, as on an iPhone. The theme makes a
+             switch at least 154 points wide, its knob at the left of that - so it sat in the middle
+             of the row, and a tap right of the knob did nothing. -->
+        <x:Double x:Key="ToggleSwitchThemeMinWidth">0</x:Double>
+    </ContentPage.Resources>
+
+    <ScrollViewer>
+        <StackPanel Margin="16,0,16,24">
+            <!-- One row a theme, the chosen one ticked, as an iPhone's own settings choose one of a
+                 few (owner request, 2026-12-11: not three buttons side by side). -->
+            <TextBlock Classes="section" Text="Theme" />
+            <ItemsControl ItemsSource="{Binding Themes}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:Choice">
+                        <Button Classes="row compact" Command="{Binding ChooseCommand}">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="✓" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                           IsVisible="{Binding IsChosen}" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="rowDetail" FontSize="12" Margin="0,6,0,0" Text="System follows the phone's own light or dark mode." />
+
+            <TextBlock Classes="section" Text="When tapping a button or a schematic" />
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBlock Text="Click sound" VerticalAlignment="Center" />
+                <ToggleSwitch Grid.Column="1" x:Name="SoundSwitch" IsChecked="{Binding TapSound}"
+                              OnContent="" OffContent="" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBlock Text="Vibration" VerticalAlignment="Center" />
+                <ToggleSwitch Grid.Column="1" x:Name="VibrationSwitch" IsChecked="{Binding TapVibration}"
+                              OnContent="" OffContent="" />
+            </Grid>
+
+            <!-- On at first, as Apple allows for statistics kept under the GDPR's "legitimate interest",
+                 with this switch the way to say no (owner decision, 2026-12-11). -->
+            <TextBlock Classes="section" Text="Usage statistics" />
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBlock Text="Send anonymous statistics" VerticalAlignment="Center" />
+                <ToggleSwitch Grid.Column="1" x:Name="UsageSwitch" IsChecked="{Binding SendUsage}"
+                              OnContent="" OffContent="" />
+            </Grid>
+            <TextBlock x:Name="UsageText" Classes="rowDetail" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                       Text="Tells classic-repair-toolbox.dk which boards are looked at, and which version of the app and of iOS this is, so the developer can see what is used. Turned off, nothing more is sent, and what was still waiting to be sent is deleted. About > Privacy says what is kept." />
+
+            <!-- Both rows open a screen of their own, so both end in ›, alike (owner decision,
+                 2026-12-12: "Make Feedback same as About") - though feedback's is a sheet sliding up
+                 over this page, which iOS would write as an action in the accent colour: in it,
+                 it read as a web link. -->
+            <TextBlock Classes="section" Text="Classic Repair Toolbox" />
+            <Button Classes="row compact" Command="{Binding OpenAboutCommand}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="About" />
+                    <TextBlock Grid.Column="1" Text="›" FontSize="18" Opacity="0.5" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
+            <Button x:Name="FeedbackRow" Classes="row compact" Command="{Binding OpenFeedbackCommand}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Send feedback" />
+                    <TextBlock Grid.Column="1" Text="›" FontSize="18" Opacity="0.5" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
+        </StackPanel>
+    </ScrollViewer>
+</ContentPage>

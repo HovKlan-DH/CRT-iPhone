@@ -1,0 +1,46 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CRT.Mobile.ViewModels"
+             xmlns:views="using:CRT.Mobile.Views"
+             x:Class="CRT.Mobile.Views.HardwareListPage"
+             x:DataType="vm:HardwareListViewModel"
+             Header="{Binding}">
+    <!-- The app's icon beside its name in the top bar (owner request, 2026-12-11) - made smaller
+         to fit, with the gear beside it, as every title is (MainView). -->
+    <ContentPage.HeaderTemplate>
+        <DataTemplate x:DataType="vm:HardwareListViewModel">
+            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Image Source="avares://CRT.Mobile/Assets/CRT_icon.png" Width="34" Height="34" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Viewbox>
+        </DataTemplate>
+    </ContentPage.HeaderTemplate>
+
+    <!-- The gear in the top bar: Settings, and About from there. -->
+    <NavigationPage.TopCommandBar>
+        <Button x:Name="Gear" Classes="bar" Command="{Binding OpenSettingsCommand}" AutomationProperties.Name="Settings">
+            <PathIcon Data="{StaticResource GearIcon}" Width="22" Height="22" />
+        </Button>
+    </NavigationPage.TopCommandBar>
+
+    <DockPanel>
+        <views:StatusPanel DockPanel.Dock="Top" />
+
+        <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Hardware}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HardwareItem">
+                        <Button Classes="row" Command="{Binding OpenCommand}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="rowTitle" Text="{Binding Name}" />
+                                <TextBlock Classes="rowDetail" Text="{Binding Summary}" />
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</ContentPage>

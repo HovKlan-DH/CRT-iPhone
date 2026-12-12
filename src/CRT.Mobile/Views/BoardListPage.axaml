@@ -1,0 +1,46 @@
+<ContentPage xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CRT.Mobile.ViewModels"
+             xmlns:views="using:CRT.Mobile.Views"
+             x:Class="CRT.Mobile.Views.BoardListPage"
+             x:DataType="vm:BoardListViewModel"
+             Header="{Binding}">
+    <DockPanel>
+        <views:StatusPanel DockPanel.Dock="Top" />
+
+        <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Boards}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:BoardItem">
+                        <Button Classes="row" Command="{Binding OpenCommand}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="rowTitle" Text="{Binding Name}" />
+                                <TextBlock Classes="rowDetail" Text="{Binding Notes}" IsVisible="{Binding HasNotes}" />
+                                <!-- Its line is there from the start, the date fading in once read
+                                     (owner request, 2026-12-12: "more stable and not flicker"):
+                                     shown only once read, a row grew by a line as its date came, and
+                                     every row under it moved down, board after board. -->
+                                <TextBlock x:Name="DateLine" Classes="rowDetail" FontSize="12" Text="{Binding DateText}"
+                                           Classes.dated="{Binding DateText, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <TextBlock.Styles>
+                                        <Style Selector="TextBlock#DateLine">
+                                            <Setter Property="Opacity" Value="0" />
+                                        </Style>
+                                        <Style Selector="TextBlock#DateLine.dated">
+                                            <Setter Property="Opacity" Value="1" />
+                                        </Style>
+                                    </TextBlock.Styles>
+                                    <TextBlock.Transitions>
+                                        <Transitions>
+                                            <DoubleTransition Property="Opacity" Duration="0:0:0.2" />
+                                        </Transitions>
+                                    </TextBlock.Transitions>
+                                </TextBlock>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</ContentPage>
