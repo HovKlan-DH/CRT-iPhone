@@ -59,6 +59,20 @@ public sealed class HardwareListViewModelTests : IDisposable
         Assert.Equal(PageViewModel.NoConnectionNotice, this.page.Notice);
     }
 
+    // On mobile data with Settings' "Download updates over Wi-Fi only": the saved list, saying why.
+    [Fact]
+    public async Task Updates_waiting_for_wifi_show_the_saved_list_with_a_notice()
+    {
+        await this.page.LoadCommand.ExecuteAsync(null);
+        var client = new DataClient(new HttpClient(this.server), FakeServer.Root, this.cache.Path) { UpdatesWait = () => true };
+        var waiting = new HardwareListViewModel(client, this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), UsageServer.Off(new PhoneSettings()));
+
+        await waiting.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, waiting.Hardware.Count);
+        Assert.Equal(PageViewModel.UpdatesWaitForWifiNotice, waiting.Notice);
+    }
+
     [Fact]
     public async Task Offline_with_nothing_saved_says_what_to_do_and_can_try_again()
     {

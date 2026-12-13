@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CRT.Mobile.Data;
 using CRT.Mobile.Logic;
@@ -7,21 +8,23 @@ namespace CRT.Mobile.ViewModels;
 // ###########################################################################################
 // THE SETTINGS PAGE (owner request, 2026-12-11: "an "About" somewhere and a "Settings", so the
 // user can decide if he wants e.g. the sound when clicking something"), opened from the gear
-// on the first page: the theme, a click and a vibration on every tap, whether usage statistics
-// are sent, and the way to About and to sending feedback. Each choice is saved, and takes
-// effect, the moment it is made.
+// on the first page: the theme, a click and a vibration on every tap, how much data the phone
+// holds and whether its updates wait for Wi-Fi, whether usage statistics are sent, and the way
+// to About and to sending feedback. Each choice is saved, and takes effect, the moment it is made.
 // ###########################################################################################
 public sealed partial class SettingsViewModel : PageViewModel
 {
     private readonly INavigator navigator;
     private readonly PhoneSettings settings;
     private readonly FeedbackSender feedback;
+    private readonly DataClient data;
 
-    public SettingsViewModel(INavigator navigator, PhoneSettings settings, FeedbackSender feedback)
+    public SettingsViewModel(INavigator navigator, PhoneSettings settings, FeedbackSender feedback, DataClient data)
     {
         this.navigator = navigator;
         this.settings = settings;
         this.feedback = feedback;
+        this.data = data;
         this.Themes = AppTheme.All.Select(theme => new Choice(theme, this.ChooseTheme)).ToList();
         this.MarkChosenTheme();
     }
@@ -50,6 +53,22 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
     }
 
+    // How much of the data the phone holds ("145.3 MB", FileSizeWording) - null until counted, as
+    // the page opens (owner request, 2026-12-13: "show the data amount somewhere in Settings").
+    [ObservableProperty]
+    public partial string? SavedData { get; private set; }
+
+    // On mobile data, boards already on the phone are shown as saved (DataClient.UpdatesWait).
+    public bool UpdatesOnWifiOnly
+    {
+        get => this.settings.UpdatesOnWifiOnly;
+        set
+        {
+            if (this.SetProperty(this.settings.UpdatesOnWifiOnly, value, this.settings, (settings, on) => settings.UpdatesOnWifiOnly = on))
+                this.Keep();
+        }
+    }
+
     // Usage statistics (UsageReporter) - on at first; turned off, what still waits to be sent is
     // deleted (MainView.ApplySettings).
     public bool SendUsage
@@ -62,7 +81,16 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
     }
 
-    protected override Task LoadCoreAsync() => Task.CompletedTask;
+    // The data counted beside the page's load, not as it: the loading strip would flash over the
+    // settings for the moment counting takes. The task ends with the count (the tests wait for it).
+    protected override Task LoadCoreAsync()
+    {
+        _ = this.CountSavedDataAsync();
+        return Task.CompletedTask;
+    }
+
+    internal async Task CountSavedDataAsync() =>
+        this.SavedData = FileSizeWording.Format(await Task.Run(this.data.SavedBytes));
 
     private void ChooseTheme(string theme)
     {

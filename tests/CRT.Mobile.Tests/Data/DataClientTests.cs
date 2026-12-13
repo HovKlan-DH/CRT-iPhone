@@ -371,4 +371,89 @@ public sealed class DataClientTests : IDisposable
         Assert.Matches("^[0-9a-f]{16}$", DataClient.FolderNameFor("../../outside"));
         Assert.Equal(DataClient.FolderNameFor("Commodore/C64/250407"), DataClient.FolderNameFor(" /Commodore/C64/250407/ "));
     }
+
+    // Owner request, 2026-12-13: "an option/checkbox for only downloading data updates over WiFi".
+    // On mobile data with it on, a saved copy is shown as it is, the server not asked - and once
+    // on Wi-Fi again, the update comes.
+    [Fact]
+    public async Task Updates_waiting_for_wifi_show_the_saved_copy_without_asking()
+    {
+        bool waiting = false;
+        var client = new DataClient(new HttpClient(this.server), FakeServer.Root, this.cache.Path) { UpdatesWait = () => waiting };
+        await client.GetMainFileAsync();
+        await client.GetBoardAsync(Fixtures.BoardId);
+        this.server.Put(DataTree.MainFilePath, Fixtures.MainJson(boardName: "renamed"), "\"v2\"");
+        waiting = true;
+        int asked = this.server.Requests.Count;
+
+        Loaded<MainFile> main = await client.GetMainFileAsync();
+        Loaded<BoardFile> board = await client.GetBoardAsync(Fixtures.BoardId);
+
+        Assert.Equal(ReadFrom.SavedCopyUpdatesWaitForWifi, main.From);
+        Assert.Equal("250407 (long board)", main.Value.Boards[0].BoardName);
+        Assert.Equal(ReadFrom.SavedCopyUpdatesWaitForWifi, board.From);
+        Assert.Equal(asked, this.server.Requests.Count);
+
+        waiting = false;
+        Assert.Equal("renamed", (await client.GetMainFileAsync()).Value.Boards[0].BoardName);
+    }
+
+    // What is not on the phone yet was asked for, and there is nothing else to show.
+    [Fact]
+    public async Task Updates_waiting_for_wifi_still_download_what_is_not_on_the_phone()
+    {
+        var client = new DataClient(new HttpClient(this.server), FakeServer.Root, this.cache.Path) { UpdatesWait = () => true };
+
+        Loaded<BoardFile> board = await client.GetBoardAsync(Fixtures.BoardId);
+        string path = await client.GetFileAsync(board.Value, "Board Layout 250407 NTSC.png");
+
+        Assert.Equal(ReadFrom.Server, board.From);
+        Assert.Equal(Fixtures.ImageBytes, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Updates_waiting_for_wifi_ask_anew_for_a_saved_copy_that_will_not_read()
+    {
+        var client = new DataClient(new HttpClient(this.server), FakeServer.Root, this.cache.Path) { UpdatesWait = () => true };
+        await client.GetMainFileAsync();
+        await File.WriteAllTextAsync(Path.Combine(this.cache.Path, DataClient.MainCopyName), "{\"formatVersion\":", TestContext.Current.CancellationToken);
+
+        Loaded<MainFile> main = await client.GetMainFileAsync();
+
+        Assert.Equal(ReadFrom.Server, main.From);
+        Assert.Equal(3, main.Value.Boards.Count);
+    }
+
+    // A board file that changed may name other bytes than before: once the cleanup that the change
+    // asks for has run, what only the old one named is gone (CacheCleanupTests has the rule).
+    [Fact]
+    public async Task A_board_file_that_changed_lets_go_of_the_files_only_the_old_one_named()
+    {
+        var client = new DataClient(new HttpClient(this.server), FakeServer.Root, this.cache.Path) { CleanupAfter = TimeSpan.FromMilliseconds(1) };
+        await client.GetMainFileAsync();
+        string old = await client.GetFileAsync((await client.GetBoardAsync(Fixtures.BoardId)).Value, "Board Layout 250407 NTSC.png");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-1));
+        string newSha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("new bytes"u8.ToArray()));
+        this.server.Put(DataTree.BoardFilePath(Fixtures.BoardId), Fixtures.BoardJson().Replace(Fixtures.ImageSha256, newSha256, StringComparison.Ordinal), "\"b2\"");
+
+        await client.GetBoardAsync(Fixtures.BoardId);
+        await client.CleanUpSoon();
+
+        Assert.False(File.Exists(old));
+        Assert.True(File.Exists(Path.Combine(this.cache.Path, DataClient.MainCopyName)));
+        Assert.True(File.Exists(Path.Combine([this.cache.Path, .. DataClient.BoardCopyName(Fixtures.BoardId).Split('/')])));
+    }
+
+    // Owner request, 2026-12-13: what Settings shows - every byte the phone holds of the data.
+    [Fact]
+    public async Task What_the_phone_holds_is_counted_in_bytes()
+    {
+        Assert.Equal(0, this.client.SavedBytes());
+
+        BoardFile board = (await this.client.GetBoardAsync(Fixtures.BoardId)).Value;
+        await this.client.GetFileAsync(board, "Board Layout 250407 NTSC.png");
+
+        Assert.Equal(this.cache.AllFiles().Sum(path => new FileInfo(path).Length), this.client.SavedBytes());
+        Assert.True(this.client.SavedBytes() > Fixtures.ImageBytes.Length);
+    }
 }

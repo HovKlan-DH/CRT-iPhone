@@ -44,6 +44,9 @@ public abstract partial class PageViewModel : ObservableObject, IDisposable
     // the connection is not what to check (2026-12-11).
     public const string ServerFailingNotice = "classic-repair-toolbox.dk is not answering properly - showing what was saved on this phone.";
 
+    // On mobile data with Settings' "Download updates over Wi-Fi only" (DataClient.UpdatesWait).
+    public const string UpdatesWaitForWifiNotice = "On mobile data - showing what was saved on this phone. Updates wait for Wi-Fi, as Settings asks.";
+
     private readonly CancellationTokenSource closing = new();
 
     public abstract string Title { get; }
@@ -118,6 +121,7 @@ public abstract partial class PageViewModel : ObservableObject, IDisposable
     {
         ReadFrom.SavedCopyNoConnection => PageViewModel.NoConnectionNotice,
         ReadFrom.SavedCopyServerFailing => PageViewModel.ServerFailingNotice,
+        ReadFrom.SavedCopyUpdatesWaitForWifi => PageViewModel.UpdatesWaitForWifiNotice,
         _ => null,
     };
 

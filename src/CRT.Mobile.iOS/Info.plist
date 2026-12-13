@@ -8,8 +8,9 @@
 	<!-- The bundle id, the version and the build number are in the project file - see CRT.Mobile.iOS.csproj. -->
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- The same as SupportedOSPlatformVersion in CRT.Mobile.iOS.csproj, which says why 17. -->
 	<key>MinimumOSVersion</key>
-	<string>15.0</string>
+	<string>17.0</string>
 	<!-- HTTPS only, which needs no export compliance papers: App Store Connect stops asking at each upload. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

@@ -145,9 +145,10 @@ public sealed class MainViewTests : IDisposable
 
             try
             {
-                SettingsPage settings = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender()));
+                SettingsPage settings = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
                 var touch = new Touch(window);
 
+                MainViewTests.ScrollTo(settings.FindControl<Button>("FeedbackRow")!);
                 touch.Tap(settings.FindControl<Button>("FeedbackRow")!);
 
                 FeedbackPage sheet = Assert.IsType<FeedbackPage>(Assert.Single(main.ModalStack));
@@ -187,7 +188,7 @@ public sealed class MainViewTests : IDisposable
 
             try
             {
-                SettingsPage settings = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender()));
+                SettingsPage settings = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
                 Button back = main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_BackButton");
                 double edge = back.TranslatePoint(default, window)!.Value.X;
 
@@ -208,6 +209,7 @@ public sealed class MainViewTests : IDisposable
 
                 Assert.Equal(edge + 70, back.TranslatePoint(default, window)!.Value.X, precision: 3);
 
+                MainViewTests.ScrollTo(settings.FindControl<Button>("FeedbackRow")!);
                 new Touch(window).Tap(settings.FindControl<Button>("FeedbackRow")!);
 
                 FeedbackPage sheet = Assert.IsType<FeedbackPage>(Assert.Single(main.ModalStack));
@@ -231,7 +233,7 @@ public sealed class MainViewTests : IDisposable
 
             try
             {
-                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender()));
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
 
                 new Touch(window).Tap(MainViewTests.ThemeButton(page, "Dark"));
                 Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
@@ -304,7 +306,7 @@ public sealed class MainViewTests : IDisposable
             try
             {
                 Assert.True(usage.HasWaiting);
-                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender()));
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
                 ToggleSwitch usageSwitch = page.FindControl<ToggleSwitch>("UsageSwitch")!;
                 Assert.True(usageSwitch.IsChecked);
 
@@ -331,7 +333,7 @@ public sealed class MainViewTests : IDisposable
 
             try
             {
-                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender()));
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
                 ToggleSwitch vibration = page.FindControl<ToggleSwitch>("VibrationSwitch")!;
                 ToggleSwitch sound = page.FindControl<ToggleSwitch>("SoundSwitch")!;
 
@@ -630,6 +632,14 @@ public sealed class MainViewTests : IDisposable
         _ = main.OpenAsync(page);
         Dispatcher.UIThread.RunJobs();
         return Assert.IsType<T>(main.CurrentPage);
+    }
+
+    // Scrolled to, as a finger would before tapping a row further down a page than the window
+    // shows - Settings' "Send feedback" since its data section came (2026-12-13).
+    private static void ScrollTo(Control row)
+    {
+        row.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
     }
 
     // A schematic on a page of its own, as the schematic page shows one.

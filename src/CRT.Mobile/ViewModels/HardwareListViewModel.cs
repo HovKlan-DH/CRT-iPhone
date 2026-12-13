@@ -33,7 +33,7 @@ public sealed partial class HardwareListViewModel(DataClient data, INavigator na
     }
 
     [RelayCommand]
-    private Task OpenSettings() => navigator.OpenAsync(new SettingsViewModel(navigator, settings, feedback));
+    private Task OpenSettings() => navigator.OpenAsync(new SettingsViewModel(navigator, settings, feedback, data));
 }
 
 public sealed partial class HardwareItem(HardwareGroup group, Func<HardwareItem, Task> open)

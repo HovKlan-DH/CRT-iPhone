@@ -6,7 +6,12 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-ios</TargetFramework>
-    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <!--
+    The oldest iOS the app runs on - Info.plist's MinimumOSVersion says the same. 17, the oldest it was seen working
+    on (iOS 17.5 and 18.2 simulators, 2026-12-13): every iPhone iOS 17 runs on also runs iOS 18. Xcode 27 has no iOS
+    15 or 16 simulator, so the iPhone 6s to X (which stop there) are left out rather than given an app nobody saw run.
+    -->
+    <SupportedOSPlatformVersion>17.0</SupportedOSPlatformVersion>
 
     <!--
     The App Store's bundle id - it cannot change once the app is there. Here rather than in

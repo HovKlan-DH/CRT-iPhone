@@ -16,7 +16,8 @@ now and Android later. It is the project owner's first App Store app.
   API in here.
 - `src/CRT.Mobile.iOS/` - the iPhone app: starts the shared project, and opens files in Quick Look and links in
   Safari for it (`IosOpener.cs`, set as `Views/PlatformOpener.Current` - Avalonia 12.2.1's own launcher shows no
-  file on iOS). The home-screen name is in its `Info.plist`; the bundle id and build number in its `.csproj`; the
+  file on iOS), and tells it whether the phone is on mobile data (`IosNetwork.cs`, iOS's "expensive" network path,
+  set as `Data/MobileData.InUse`). The home-screen name is in its `Info.plist`; the bundle id and build number in its `.csproj`; the
   version (`1.0.0`) in `Directory.Build.props`, which About and the feedback mail's subject show whole and
   the App Store gets only the numbers of (`1.0.0`, its `ApplicationDisplayVersion` - the App Store refuses a
   label). **The version must be `CHANGELOG.md`'s newest** (`ChangelogTests`): the repository's changelog, written by
@@ -43,7 +44,9 @@ now and Android later. It is the project owner's first App Store app.
 - `src/CRT.Mobile.Desktop/` - the phone app in a phone-sized window on the Mac, for trying a change in seconds.
   Never shipped.
 - `store/` - the App Store listing: `listing.md`, every App Store Connect field ready to paste (its texts within
-  Apple's limits), and `screenshots/`, 6.9" (1320 x 2868, the size Apple requires), in upload order. Taken with
+  Apple's limits); `release.md`, the steps from Apple's approval to the App Store and for each later version (the
+  paid team's certificate and profile, the `dotnet publish` that makes the .ipa, Transporter, TestFlight - **every
+  upload raises the build number**, `ApplicationVersion`); and `screenshots/`, 6.9" (1320 x 2868, the size Apple requires), in upload order. Taken with
   `CRT_START` in an iPhone 17 Pro Max simulator set to US English (`xcrun simctl spawn <udid> defaults write -g
   AppleLocale -string en_US`, then a reboot - the Mac's Danish clock showed "09.41"), its status bar fixed with
   `xcrun simctl status_bar <udid> override --time 9:41 --batteryState charged --batteryLevel 100`; a component's
@@ -107,8 +110,10 @@ copy is shown instead.
   Feedback tab's form, `CRT.Data/FeedbackContract` - its address, field names and "Success" answer;
   `UsageContract`, `BoardViewOutbox` and `UsageReporter` = the launch check-in and board views - `CheckInContract`,
   `BoardViewContract`, `BoardViewRules`, `BoardViewOutbox`, `BoardViewReporter`, `Main.BoardViews`,
-  `OnlineServices.DescribeMachine`, `OnlineServices.CheckIn` and `UserSettings`' check-in day and day number), this
-  app changes with it.
+  `OnlineServices.DescribeMachine`, `OnlineServices.CheckIn` and `UserSettings`' check-in day and day number;
+  `CacheCleanup` = the "Delete orphan and non-used files" rule, `DataManager.DeleteOrphanAndUnusedFilesAsync` with
+  `CollectAllReferencedDataFiles`; `Logic/FileSizeWording` = `Handlers/Maintainer/FileSizeWording`), this app
+  changes with it.
 - **Usage statistics** (owner decision, 2026-12-11): the desktop CRT's launch check-in and its board views (a board
   page open 10 s, pages further in included), sent to the same server by `Data/UsageReporter.cs`, with a Settings
   switch that is on at first - Apple's guideline 5.1.1(ii) asks for a way to say no. **Only a phone's Release build
@@ -145,6 +150,17 @@ copy is shown instead.
 - The board list says each board's date (`revisionDate`, only in the board's own file), so it fetches every board's
   file behind the list, one by one - about 100 KB each as the phone downloads them, and on the phone when the
   board is opened. `DataClient` shares one download between two pages asking for the same board.
+- **Only what a saved board still names is kept on the phone** (owner request, 2026-12-13: the desktop's cleanup,
+  "always do this clean-up, so only files mapped are being kept"): `Data/CacheCleanup.cs` keeps the main file, the
+  saved file of each board it lists, and the stored files those name, and deletes the rest - 20 s after the start
+  and after a main or board file came in changed (`DataClient.CleanUpSoon`). It **fails closed** (a list that will
+  not read deletes nothing) and keeps anything written in the 5 minutes before a run. Settings shows how much is
+  held (`DataClient.SavedBytes`, the desktop's size wording). Nothing is in the app when it is installed: every
+  file comes from the server as it is first opened.
+- **"Download updates over Wi-Fi only"** (Settings, off at first; owner request, 2026-12-13): on mobile data a saved
+  main or board file is shown as it is, the server not asked (`DataClient.UpdatesWait`, the notice
+  `UpdatesWaitForWifiNotice` on the hardware list and the board page); what is not on the phone yet still downloads.
+  The simulator is never on mobile data - only the iPhone with Wi-Fi off shows it.
 - `DataFiles.cs`' properties have setters, **never `init`**: the compiled JSON reader sets a missing init-only
   property to null, and the desktop CRT leaves many fields out when empty.
 - `ShippedDataTests` reads every board in `../Classic-Repair-Toolbox/Assets/Data` when that repository is beside
@@ -193,11 +209,18 @@ part opens one's text (`"About|Licences|.NET"`).
 would - the simulator has no command for it: `SIMCTL_CHILD_CRT_LANDSCAPE=1 xcrun simctl launch ...`, with or without
 `CRT_START`. Every page was checked in landscape on 2026-12-13 (the app allows it on the iPhone) and needed no change.
 
+**The app runs on iOS 17 and later** (`SupportedOSPlatformVersion` and Info.plist's `MinimumOSVersion`, kept the
+same), the oldest it was seen working on: every page in the simulators "CRT iPhone SE2 iOS 17.5" and "CRT iPhone Xs
+iOS 18.2" on 2026-12-13. Xcode 27.2 downloads no simulator older than iOS 26 (`xcodebuild -downloadPlatform` says
+"not available"); those two came as `.dmg` files from developer.apple.com/download/all, signed in (17.5 the oldest
+there), installed with `xcrun simctl runtime add <dmg>`. iOS 15 and 16, where the iPhone 6s to X stop, could not be
+tried, so they are left out. Lowering the minimum later needs such a try first.
+
 The phone's copy of the data is in the app's `Library/Caches/CRT-Mobile` (`xcrun simctl get_app_container <udid>
 dk.classic-repair-toolbox.crt data`); on the Mac preview, `~/Library/Caches/CRT-Mobile`. Delete it to start empty.
 What the phone remembers (the component panel's height, the region chosen on each board - `boardRegions`, with
-`region` the last chosen anywhere for a board never set - the Settings page's theme, click, vibration and
-`sendUsage`, `feedbackEmail`, the address feedback was last sent with, and `lastCheckInDay`, with `checkInDayNumber`
+`region` the last chosen anywhere for a board never set - the Settings page's theme, click, vibration,
+`updatesOnWifiOnly` and `sendUsage`, `feedbackEmail`, the address feedback was last sent with, and `lastCheckInDay`, with `checkInDayNumber`
 until that day's check-in is answered) is `Library/Application Support/CRT-Mobile/settings.json` - on the Mac,
 `~/Library/Application Support/CRT-Mobile/settings.json`. Writing one there (`{"theme":"Dark","sheetShare":0.9}`)
 is how to see the dark theme or a tall component panel in the simulator. The board views not yet sent wait beside

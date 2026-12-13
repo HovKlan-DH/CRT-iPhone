@@ -19,6 +19,7 @@ public partial class AppDelegate : AvaloniaAppDelegate<App>
     {
         PlatformOpener.Current = new IosOpener();
         WindowControls.Width = IosWindowControls.Width;
+        IosNetwork.Start();
         builder = base.CustomizeAppBuilder(builder).WithInterFont();
 #if DEBUG
         builder = builder.AfterSetup(_ => AppDelegate.TurnToLandscapeIfAsked());
@@ -34,7 +35,7 @@ public partial class AppDelegate : AvaloniaAppDelegate<App>
     // ###########################################################################################
     private static void TurnToLandscapeIfAsked()
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CRT_LANDSCAPE")) || !OperatingSystem.IsIOSVersionAtLeast(16))
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CRT_LANDSCAPE")))
             return;
 
         DispatcherTimer.RunOnce(

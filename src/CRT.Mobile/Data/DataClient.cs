@@ -19,6 +19,9 @@ public enum ReadFrom
 
     // The server answered, but with an error or with something that is not the data.
     SavedCopyServerFailing,
+
+    // On mobile data, with Settings' "Download updates over Wi-Fi only": not asked for a newer one.
+    SavedCopyUpdatesWaitForWifi,
 }
 
 public sealed record Loaded<T>(T Value, ReadFrom From);
@@ -37,9 +40,37 @@ public sealed record Loaded<T>(T Value, ReadFrom From);
 //
 // Nothing is written over a kept copy until the new bytes have been read and checked, so a
 // broken download never replaces data that worked.
+//
+// What no saved board names any more is deleted (CacheCleanup), and with Settings' "Download
+// updates over Wi-Fi only" on mobile data a saved copy is shown without asking (UpdatesWait).
 // ###########################################################################################
 public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
 {
+    // The cache's own names - the main file's copy, a board file's copy, the ETag beside a copy -
+    // which CacheCleanup maps by.
+    internal const string MainCopyName = "main.json";
+
+    internal const string EtagSuffix = ".etag";
+
+    internal static string BoardCopyName(string boardId) => $"boards/{DataClient.FolderNameFor(boardId)}/board.json";
+
+    // True while a saved main or board file is to be shown as it is, without asking the server
+    // for a newer one: on mobile data with Settings' "Download updates over Wi-Fi only" (owner
+    // request, 2026-12-13; App sets it). What is not on the phone yet is downloaded all the same -
+    // it was asked for, and there is nothing else to show - and so is every stored file: those
+    // never change, so only a board file can bring a newer one.
+    public Func<bool> UpdatesWait { get; init; } = () => false;
+
+    // How long after it is asked for the cleanup runs - the desktop's waits for the launch's own
+    // work too. Shorter in the tests.
+    internal TimeSpan CleanupAfter { get; init; } = TimeSpan.FromSeconds(20);
+
+    private readonly Lock cleanupLock = new();
+    private readonly SemaphoreSlim cleanupGate = new(1, 1);
+
+    // The run asked for and not started yet: asked again before it starts, it is the same run.
+    private Task? cleanupWaiting;
+
     // The downloads running now, by the path they are stored under: a thumbnail being fetched
     // while the same schematic is opened is one download, not two. By path, not checksum
     // (2026-12-11): the same bytes named once .png and once .pdf are two stored files, and the
@@ -59,7 +90,7 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
     public Task<Loaded<MainFile>> GetMainFileAsync(CancellationToken cancel = default) =>
         this.GetDocumentAsync(
             DataTree.MainFilePath,
-            Path.Combine(cacheFolder, "main.json"),
+            Path.Combine(cacheFolder, DataClient.MainCopyName),
             DataJson.Default.MainFile,
             file => file.FormatVersion,
             "The list of boards",
@@ -140,7 +171,73 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
         }
     }
 
-    private string BoardCopyPath(string boardId) => Path.Combine(cacheFolder, "boards", DataClient.FolderNameFor(boardId), "board.json");
+    private string BoardCopyPath(string boardId) => Path.Combine([cacheFolder, .. DataClient.BoardCopyName(boardId).Split('/')]);
+
+    // ###########################################################################################
+    // THE CLEANUP (CacheCleanup), off the UI thread and one at a time, a while after it is asked
+    // for: at the start (App), and when a main or board file came in changed - which may leave
+    // files no board names any more. Asked again before it starts, it runs once. The task ends with
+    // the run.
+    // ###########################################################################################
+    public Task CleanUpSoon()
+    {
+        lock (this.cleanupLock)
+            return this.cleanupWaiting ??= this.CleanUpAfterAsync();
+    }
+
+    private async Task CleanUpAfterAsync()
+    {
+        // Back to the caller first, so the run is in cleanupWaiting before it can let go of it.
+        await Task.Yield();
+        await Task.Delay(this.CleanupAfter).ConfigureAwait(false);
+        await this.cleanupGate.WaitAsync().ConfigureAwait(false);
+
+        try
+        {
+            // Asked for from now on, it is a run of its own - after this one.
+            lock (this.cleanupLock)
+                this.cleanupWaiting = null;
+
+            await Task.Run(() => CacheCleanup.Run(cacheFolder)).ConfigureAwait(false);
+        }
+        finally
+        {
+            this.cleanupGate.Release();
+        }
+    }
+
+    // ###########################################################################################
+    // How much the phone holds of the data, in bytes - what Settings shows. Off the UI thread; a
+    // file gone while counted is not counted.
+    // ###########################################################################################
+    public long SavedBytes()
+    {
+        long total = 0;
+
+        try
+        {
+            if (!Directory.Exists(cacheFolder))
+                return 0;
+
+            foreach (string path in Directory.EnumerateFiles(cacheFolder, "*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    total += new FileInfo(path).Length;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Gone, or not to be read: not counted.
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A folder that would not be walked: what was counted so far.
+        }
+
+        return total;
+    }
 
     public Task<Loaded<BoardFile>> GetBoardAsync(string boardId, CancellationToken cancel = default)
     {
@@ -261,8 +358,24 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
     private async Task<Loaded<T>> GetDocumentAsync<T>(
         string treePath, string localPath, JsonTypeInfo<T> type, Func<T, int> versionOf, string what, CancellationToken cancel)
     {
-        string etagPath = localPath + ".etag";
+        string etagPath = localPath + DataClient.EtagSuffix;
         bool haveCopy = File.Exists(localPath);
+
+        // Updates waiting for Wi-Fi (UpdatesWait): the copy as it is. One that will not read is
+        // asked for anew - there is nothing else to show.
+        if (haveCopy && this.UpdatesWait())
+        {
+            try
+            {
+                return new Loaded<T>(await ReadCopyAsync().ConfigureAwait(false), ReadFrom.SavedCopyUpdatesWaitForWifi);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+            {
+                // Downloaded below, as if there were no copy - so without its ETag, or the server's
+                // "not modified" would hand back the copy that will not read.
+                haveCopy = false;
+            }
+        }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, DataTree.AddressOf(root, treePath));
 
@@ -341,6 +454,10 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
             {
                 // The next read downloads the file once more.
             }
+
+            // A copy replaced by a changed one may have named files this one does not.
+            if (haveCopy)
+                _ = this.CleanUpSoon();
 
             return new Loaded<T>(value, ReadFrom.Server);
         }

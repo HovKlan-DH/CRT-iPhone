@@ -9,15 +9,63 @@ public sealed class SettingsViewModelTests : IDisposable
 {
     private readonly TempFolder folder = new();
     private readonly RecordingNavigator navigator = new();
+    private readonly FakeServer server = new();
 
-    public void Dispose() => this.folder.Dispose();
+    public void Dispose()
+    {
+        this.server.Dispose();
+        this.folder.Dispose();
+    }
 
     private string File => Path.Combine(this.folder.Path, "settings.json");
+
+    private string CacheFolder => Path.Combine(this.folder.Path, "cache");
+
+    private DataClient Data => this.server.ClientCachingIn(this.CacheFolder);
+
+    // Owner request, 2026-12-13: "show the data amount somewhere in Settings" - everything in the
+    // cache, its board files and ETags too, counted as the page opens, in the desktop's wording.
+    [Fact]
+    public async Task The_data_on_the_phone_is_counted_as_the_page_opens()
+    {
+        Directory.CreateDirectory(Path.Combine(this.CacheFolder, "Files", "ab"));
+        await System.IO.File.WriteAllBytesAsync(Path.Combine(this.CacheFolder, "main.json"), new byte[1024], TestContext.Current.CancellationToken);
+        await System.IO.File.WriteAllBytesAsync(Path.Combine(this.CacheFolder, "Files", "ab", "x.png"), new byte[1536 * 1024], TestContext.Current.CancellationToken);
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+        Assert.Null(page.SavedData);
+
+        await page.CountSavedDataAsync();
+
+        Assert.Equal("1.5 MB", page.SavedData);
+    }
+
+    [Fact]
+    public async Task A_phone_with_no_data_yet_says_so_in_bytes()
+    {
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+
+        await page.CountSavedDataAsync();
+
+        Assert.Equal("0 bytes", page.SavedData);
+    }
+
+    // Off at first; switched on, saved - the data client reads it as each board is opened.
+    [Fact]
+    public void Updates_over_wifi_only_start_off_and_switched_on_are_saved()
+    {
+        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender(), this.Data);
+        Assert.False(page.UpdatesOnWifiOnly);
+
+        page.UpdatesOnWifiOnly = true;
+
+        Assert.True(PhoneSettings.Load(this.File).UpdatesOnWifiOnly);
+        Assert.Equal(1, this.navigator.SettingsApplied);
+    }
 
     [Fact]
     public void A_theme_chosen_is_put_on_at_once_marked_and_saved()
     {
-        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender());
+        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender(), this.Data);
         Assert.Equal(["System", "Light", "Dark"], page.Themes.Select(t => t.Name));
         Assert.Equal(["System"], page.Themes.Where(t => t.IsChosen).Select(t => t.Name));
 
@@ -34,7 +82,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public void Usage_statistics_start_on_and_switched_off_are_saved_and_put_on()
     {
-        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender());
+        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender(), this.Data);
         Assert.True(page.SendUsage);
 
         page.SendUsage = false;
@@ -47,7 +95,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public void The_click_and_the_vibration_are_saved_and_put_on_when_switched()
     {
-        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender());
+        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender(), this.Data);
         var changed = new List<string?>();
         page.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
@@ -66,7 +114,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task About_opens_from_settings()
     {
-        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender());
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
 
         await page.OpenAboutCommand.ExecuteAsync(null);
 
@@ -77,7 +125,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Send_feedback_opens_the_feedback_sheet()
     {
-        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender());
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
 
         await page.OpenFeedbackCommand.ExecuteAsync(null);
 

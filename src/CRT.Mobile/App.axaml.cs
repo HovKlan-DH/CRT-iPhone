@@ -25,13 +25,19 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         HttpClient http = App.CreateHttpClient();
-        var data = new DataClient(http, DataTree.LiveRoot, App.CacheFolder());
+        PhoneSettings settings = PhoneSettings.Load(Path.Combine(App.AppFolder(), "settings.json"));
+        var data = new DataClient(http, DataTree.LiveRoot, App.CacheFolder())
+        {
+            UpdatesWait = () => settings.UpdatesOnWifiOnly && MobileData.InUse(),
+        };
         string version = AboutViewModel.VersionOf(typeof(App).Assembly);
         var feedback = new FeedbackSender(http, FeedbackSender.LiveAddress, FeedbackSender.VersionLine(version));
-        PhoneSettings settings = PhoneSettings.Load(Path.Combine(App.AppFolder(), "settings.json"));
         var usage = new UsageReporter(http, App.UsageServer(), Path.Combine(App.AppFolder(), "board-views.json"), settings, UsageMachine.Of(version));
         var main = new MainView(data, settings, feedback, usage);
         usage.Start();
+
+        // What no saved board names any more goes, once the start's own work is done (CacheCleanup).
+        _ = data.CleanUpSoon();
 
         switch (this.ApplicationLifetime)
         {

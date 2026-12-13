@@ -8,7 +8,8 @@ namespace CRT.Mobile.Data;
 // WHAT THE PHONE REMEMBERS OF HOW IT WAS LEFT: how tall the component panel was dragged, the
 // region (PAL or NTSC) last chosen on each board (owner request, 2026-12-11) - a board never set
 // starts in the one last chosen on any - what the Settings page chooses: the theme, whether a
-// tap clicks or vibrates, and whether usage statistics are sent - the email address feedback
+// tap clicks or vibrates, whether data updates wait for Wi-Fi, and whether usage statistics are
+// sent - the email address feedback
 // was last sent with, and the day of the last check-in (with that day's number until the server
 // answers it). One small file in the app's own folder - not the cache, which the phone may empty.
 //
@@ -42,6 +43,7 @@ public sealed class PhoneSettings
         this.Theme = AppTheme.Normalize(saved.Theme);
         this.TapSound = saved.TapSound ?? false;
         this.TapVibration = saved.TapVibration ?? false;
+        this.UpdatesOnWifiOnly = saved.UpdatesOnWifiOnly ?? false;
         this.FeedbackEmail = saved.FeedbackEmail?.Trim() ?? string.Empty;
         this.SendUsage = saved.SendUsage ?? true;
         this.LastCheckInDay = saved.LastCheckInDay;
@@ -79,6 +81,11 @@ public sealed class PhoneSettings
     public bool TapSound { get; set; }
 
     public bool TapVibration { get; set; }
+
+    // On mobile data, a board already on the phone is shown as saved, without asking for a newer
+    // version (DataClient.UpdatesWait; owner request, 2026-12-13). Off at first: the updates are
+    // small, and a board's own data is what a repair should see.
+    public bool UpdatesOnWifiOnly { get; set; }
 
     // The address feedback was last sent with (FeedbackViewModel) - empty when none was given.
     public string FeedbackEmail { get; set; } = string.Empty;
@@ -232,6 +239,7 @@ public sealed class PhoneSettings
                 Theme = this.Theme,
                 TapSound = this.TapSound,
                 TapVibration = this.TapVibration,
+                UpdatesOnWifiOnly = this.UpdatesOnWifiOnly,
                 FeedbackEmail = this.FeedbackEmail,
                 SendUsage = this.SendUsage,
                 LastCheckInDay = this.LastCheckInDay,
@@ -258,6 +266,7 @@ internal sealed class SettingsFile
     [JsonPropertyName("theme")] public string? Theme { get; set; }
     [JsonPropertyName("tapSound")] public bool? TapSound { get; set; }
     [JsonPropertyName("tapVibration")] public bool? TapVibration { get; set; }
+    [JsonPropertyName("updatesOnWifiOnly")] public bool? UpdatesOnWifiOnly { get; set; }
     [JsonPropertyName("feedbackEmail")] public string? FeedbackEmail { get; set; }
     [JsonPropertyName("sendUsage")] public bool? SendUsage { get; set; }
 

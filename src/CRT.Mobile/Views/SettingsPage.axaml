@@ -44,6 +44,22 @@
                               OnContent="" OffContent="" />
             </Grid>
 
+            <!-- How much the phone holds of the data, counted as the page opens, and whether its updates
+                 wait for Wi-Fi (owner request, 2026-12-13). What no board uses any more is deleted by
+                 itself (CacheCleanup), so there is no button for it. -->
+            <TextBlock Classes="section" Text="Data on this phone" />
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0" MinHeight="36">
+                <TextBlock Text="Downloaded data" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" x:Name="SavedDataText" Classes="rowDetail" Text="{Binding SavedData}" VerticalAlignment="Center" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBlock Text="Download updates over Wi-Fi only" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <ToggleSwitch Grid.Column="1" x:Name="WifiOnlySwitch" IsChecked="{Binding UpdatesOnWifiOnly}"
+                              OnContent="" OffContent="" />
+            </Grid>
+            <TextBlock x:Name="DataText" Classes="rowDetail" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                       Text="What you open is kept on the phone, so it also opens without a connection. Files no board uses any more are deleted by themselves. With Wi-Fi only, mobile data shows the boards already on the phone as they are - what is not on the phone yet still downloads when opened." />
+
             <!-- On at first, as Apple allows for statistics kept under the GDPR's "legitimate interest",
                  with this switch the way to say no (owner decision, 2026-12-11). -->
             <TextBlock Classes="section" Text="Usage statistics" />

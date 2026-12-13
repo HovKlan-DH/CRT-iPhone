@@ -38,11 +38,13 @@ public sealed class PhoneSettingsTests : IDisposable
         Assert.Equal(AppTheme.System, first.Theme);
         Assert.False(first.TapSound);
         Assert.False(first.TapVibration);
+        Assert.False(first.UpdatesOnWifiOnly);
         Assert.True(first.SendUsage);   // on until turned off (owner decision, 2026-12-11)
 
         first.Theme = AppTheme.Dark;
         first.TapSound = true;
         first.TapVibration = true;
+        first.UpdatesOnWifiOnly = true;
         first.SendUsage = false;
         first.Save();
 
@@ -50,6 +52,7 @@ public sealed class PhoneSettingsTests : IDisposable
         Assert.Equal(AppTheme.Dark, next.Theme);
         Assert.True(next.TapSound);
         Assert.True(next.TapVibration);
+        Assert.True(next.UpdatesOnWifiOnly);
         Assert.False(next.SendUsage);
     }
 
