@@ -36,6 +36,10 @@ public sealed partial class AboutViewModel(INavigator navigator) : PageViewModel
 
     public IReadOnlyList<ChangelogLine> Changelog { get; } = Logic.Changelog.Read(Logic.Changelog.ReadEmbedded());
 
+    // The privacy policy on the web, under the privacy note: the App Store asks for it in the app as
+    // well as in the listing (guideline 5.1.1(i); owner request, 2026-12-13).
+    public LinkItem PrivacyPolicy { get; } = new("Privacy policy", "https://classic-repair-toolbox.dk/privacy/", navigator);
+
     // The app's own source code, which the GPL has anyone who passes the app on offer too.
     public LinkItem SourceCode { get; } = new("Source code on GitHub", "https://github.com/HovKlan-DH/CRT-iPhone", navigator);
 

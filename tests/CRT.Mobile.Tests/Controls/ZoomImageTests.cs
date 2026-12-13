@@ -102,6 +102,38 @@ public sealed class ZoomImageTests
         });
     }
 
+#if DEBUG
+    // CRT_START's "zoom:" (StartShortcut), for the App Store screenshots: that many times the
+    // whole picture, the point in the middle.
+    [Fact]
+    public void The_start_shortcuts_zoom_puts_the_point_in_the_middle_at_times_the_whole_picture()
+    {
+        UiTest.Run(() =>
+        {
+            using var bitmap = new WriteableBitmap(new PixelSize(2000, 2000), new Vector(96, 96));
+            var picture = new ZoomImage { Source = bitmap };
+            Window window = UiTest.ShowInPages(new ContentPage { Content = picture });
+
+            try
+            {
+                double whole = ZoomImageTests.ScaleOf(picture);
+                var spot = new Point(1300, 1000);
+
+                picture.ZoomForStart(spot, 3);
+
+                Assert.Equal(whole * 3, ZoomImageTests.ScaleOf(picture), precision: 6);
+                Point centre = picture.OnScreen(spot);
+                Assert.Equal(picture.Bounds.Width / 2, centre.X, precision: 3);
+                Assert.Equal(picture.Bounds.Height / 2, centre.Y, precision: 3);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+#endif
+
     // The whole picture in view: a finger swiped sideways goes to the next picture or the one
     // before (owner request, 2026-12-11), and one moved up or down does neither.
     [Fact]

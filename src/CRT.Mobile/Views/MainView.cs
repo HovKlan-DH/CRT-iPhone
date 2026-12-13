@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Platform;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
@@ -57,11 +58,17 @@ public sealed class MainView : NavigationPage, INavigator
         return lines;
     }, supportsRecycling: false);
 
+    // The room the iPad's window controls take at the left of a bar (WindowControls): the top
+    // bar's padding, and through this resource the feedback sheet's own top row's.
+    internal const string WindowControlsPadding = "WindowControlsPadding";
+
     private readonly DataClient data;
     private readonly PhoneSettings settings;
     private readonly FeedbackSender feedback;
     private readonly UsageReporter usage;
     private Style? tapFeedback;
+    private Decorator? bar;
+    private IInsetsManager? insets;
 
     public MainView(DataClient data, PhoneSettings settings, FeedbackSender feedback, UsageReporter usage)
     {
@@ -175,7 +182,10 @@ public sealed class MainView : NavigationPage, INavigator
     {
         base.OnApplyTemplate(e);
 
-        if (e.NameScope.Find<Decorator>("PART_NavigationBar") is not { } bar || e.NameScope.Find<Button>("PART_BackButton") is not { } back)
+        this.bar = e.NameScope.Find<Decorator>("PART_NavigationBar");
+        this.ClearWindowControls();
+
+        if (this.bar is not { } bar || e.NameScope.Find<Button>("PART_BackButton") is not { } back)
             return;
 
         bar.Tapped += (_, tapped) =>
@@ -191,10 +201,56 @@ public sealed class MainView : NavigationPage, INavigator
         };
     }
 
+    // The iPad's window controls come and go with its window modes. A change of mode changes the
+    // window's size - or, for an iPhone app on an iPad, drawn at an iPhone's size whatever the
+    // mode, only its safe area, which the controls' row is part of (code review, 2026-12-13).
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        this.ClearWindowControls();
+    }
+
+    private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e) => this.ClearWindowControls();
+
+    // The top bar's back arrow, title and buttons, and the feedback sheet's Cancel, right of the
+    // iPad's window controls (WindowControls); the bars' backgrounds still reach the edge.
+    //
+    // *** THE BAR'S ROW, NOT THE BAR (2026-12-13). *** The bar's padding is Avalonia's: on iOS it
+    // sets it to the safe area - the status bar's height above the row - and its own setting
+    // replaced this one, so the iPad's controls stayed over the arrow. The row's margin is the
+    // app's (NavigationPageTopBarMargin), here with the controls' room added at its left.
+    private void ClearWindowControls()
+    {
+        double controls = WindowControls.Width?.Invoke() ?? 0;
+        var padding = new Thickness(controls, 0, 0, 0);
+
+        // Only when it changed: every resource set re-reads every DynamicResource under it.
+        if (!this.Resources.TryGetValue(MainView.WindowControlsPadding, out object? was) || was is not Thickness old || old != padding)
+            this.Resources[MainView.WindowControlsPadding] = padding;
+
+        if (this.bar?.Child is Layoutable row && this.TryFindResource("NavigationPageTopBarMargin", out object? found) && found is Thickness margin)
+            row.Margin = new Thickness(margin.Left + controls, margin.Top, margin.Right, margin.Bottom);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+
+        if (this.insets is not null)
+            this.insets.SafeAreaChanged -= this.OnSafeAreaChanged;
+
+        this.insets = null;
+    }
+
     protected override async void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         this.ApplySettings();
+
+        this.insets = TopLevel.GetTopLevel(this)?.InsetsManager;
+
+        if (this.insets is not null)
+            this.insets.SafeAreaChanged += this.OnSafeAreaChanged;
 
         if (this.CurrentPage is null)
         {

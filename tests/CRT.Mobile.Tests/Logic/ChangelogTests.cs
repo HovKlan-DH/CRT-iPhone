@@ -18,11 +18,11 @@ public sealed class ChangelogTests
     }
 
     [Fact]
-    public void The_first_version_is_1_0_0_alpha_1()
+    public void The_first_version_is_1_0_0()
     {
         IReadOnlyList<ChangelogLine> lines = Changelog.Read(Changelog.ReadEmbedded());
 
-        Assert.Equal("1.0.0-alpha.1", lines.Last(line => line.Kind == ChangelogLineKind.Version).Version);
+        Assert.Equal("1.0.0", lines.Last(line => line.Kind == ChangelogLineKind.Version).Version);
         Assert.DoesNotContain(lines, line => line.Text.Contains("How to write a version", StringComparison.Ordinal));
     }
 

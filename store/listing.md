@@ -1,0 +1,120 @@
+# App Store listing - Classic Repair Toolbox for iPhone
+
+Everything App Store Connect asks for the first version, field by field, ready to paste. The texts shown on the
+App Store are in English (primary language: English (U.K.) or English (U.S.)). Screenshots: `screenshots/`, 6.9"
+(1320 x 2868), uploaded in their numbered order - the first three are what most people see.
+
+## App information
+
+| Field | Value |
+|---|---|
+| Name (30) | Classic Repair Toolbox |
+| Subtitle (30) | Schematics for retro computers |
+| Bundle ID | dk.classic-repair-toolbox.crt |
+| SKU | crt-iphone |
+| Primary category | Reference |
+| Secondary category | Utilities |
+| Content rights | Yes, it contains third-party content - and you have the rights to show it |
+| Age rating | 4+ (every answer below "None" or "No") |
+| Price | Free |
+| Availability | All countries and regions |
+
+## Version 1.0.0
+
+**Promotional text** (170 - can be changed at any time, without a review):
+
+> Schematics, component details, oscilloscope baselines and KiCad traces for classic computer boards - the same data as the Classic Repair Toolbox desktop application.
+
+**Description** (4000):
+
+> Classic Repair Toolbox helps you diagnose and repair classic and vintage computers. Choose a computer and its board, open its schematics and board layouts, zoom in, and tap a component to see what it is - with its pictures, an oscilloscope baseline for each pin, datasheets and replacement parts.
+>
+> It is the iPhone companion of the free Classic Repair Toolbox desktop application for Windows, Linux and macOS, and shows the same data - right on the workbench, next to the board you are repairing.
+>
+> WHAT YOU GET
+> • Schematics, board layouts and PCB replicas of each board, with the date of their data
+> • Pinch or double-tap to zoom, and drag to move around
+> • Tap a component to see what it is: its type, part number and package, its pictures, files such as datasheets, links and replacement parts
+> • Oscilloscope baselines: what each pin should look like on a working board, with the expected reading, time/div, volts/div and trigger level
+> • KiCad traces: on boards with KiCad data, tap a trace to follow it on every schematic of the board
+> • Regions such as PAL and NTSC, remembered for each board
+> • Light and dark themes
+> • Works offline: what you have opened stays on the phone
+>
+> COMPUTERS
+> Commodore 64, Commodore 128, Commodore VIC-20, Commodore 16, Commodore Plus/4, Amstrad CPC 664 and ZX Spectrum 16K/48K - and more as boards are added to the data.
+>
+> FREE AND OPEN
+> No account, no ads and no tracking. The app is free software under the GNU GPL version 3, and its source code is on GitHub. Anonymous usage statistics show which boards are used - you can turn them off in Settings.
+>
+> Classic Repair Toolbox is an independent project, not affiliated with or endorsed by the makers of the computers it covers.
+
+**Keywords** (100, commas without spaces; words already in the name and subtitle count without being repeated):
+
+> c64,commodore,vintage,oscilloscope,kicad,pcb,electronics,8-bit,zx spectrum,amstrad,vic-20,datasheet
+
+**Support URL:** https://classic-repair-toolbox.dk/support/ - the feedback in the app, GitHub, Discord, and a form
+that writes to the developer without an account (Apple's guideline 1.5 asks for an easy way to make contact)
+
+**Marketing URL:** https://github.com/HovKlan-DH/Classic-Repair-Toolbox - the official home page, the
+cross-platform application's project page on GitHub
+
+**Privacy Policy URL:** https://classic-repair-toolbox.dk/privacy/
+
+**Copyright:** 2026 Dennis Helligsø
+
+**Version release:** manually (you press "Release" once it is approved) - or automatically.
+
+## App Review information
+
+**Sign-in required:** No.
+
+**Contact:** your name, phone number and email - only App Review sees them.
+
+**Notes:**
+
+> No sign-in is needed. The app reads published repair data from classic-repair-toolbox.dk, so its first start needs an internet connection; boards once opened also work offline.
+>
+> To see the main features: tap Commodore 64, then 250407 (long board), then Board layout, and tap the chip U7 (CPU 6510, left of the middle). The panel below shows its pictures, oscilloscope baselines and pins. For KiCad traces, open "Bottom (replica)" on the same board and tap a copper trace.
+>
+> The gear at the top right of the first page opens Settings: the theme, a click and vibration on taps, "Send anonymous statistics" (on at first - the daily check-in and board views described in About > Privacy and at https://classic-repair-toolbox.dk/privacy/), and "Send feedback", which emails the developer.
+>
+> The app is the iPhone companion of the open-source desktop application Classic Repair Toolbox (https://github.com/HovKlan-DH/Classic-Repair-Toolbox) and shows the same data.
+
+When Commodore's permission has come, add to the notes - and attach it under **Attachment**:
+
+> The Commodore name and logo in the app icon are used with written permission from [the company], attached.
+
+## Age rating answers
+
+Every answer "None" or "No", which gives 4+:
+
+- Parental controls, age assurance: No
+- Unrestricted web access: No - links open in Safari, outside the app
+- User-generated content, messaging and chat, advertising: No
+- Violence, horror, sexual content, profanity, alcohol/tobacco/drugs, mature themes: None
+- Medical or wellness topics: None
+- Gambling, simulated gambling, contests, loot boxes: No
+
+## App Privacy answers
+
+"Do you or your third-party partners collect data from this app?" **Yes**. As the app's privacy manifest
+(`src/CRT.Mobile.iOS/Resources/PrivacyInfo.xcprivacy`) and the privacy page declare them:
+
+| Data type | Used for | Linked to the user | Tracking |
+|---|---|---|---|
+| Usage Data > Product Interaction (the daily check-in, board views) | Analytics | No | No |
+| Location > Coarse Location (the country, looked up from the address) | Analytics | No | No |
+| Contact Info > Email Address (feedback, optional) | App Functionality | Yes | No |
+| User Content > Customer Support (the feedback text) | App Functionality | Yes | No |
+
+The web server's access log keeps the internet address, time and path of each request (the app's downloads and its
+feedback included, the statistics left out) for about five weeks, to run the server - the privacy page and About say
+so. Apple's list has no data type for an internet address by itself; check whether App Store Connect's questions ask
+about it when answering them.
+
+## Elsewhere in App Store Connect
+
+- **Export compliance:** answered by the app itself (`ITSAppUsesNonExemptEncryption` = false in Info.plist).
+- **Advertising identifier (IDFA):** No.
+- **Digital Services Act:** non-trader (Business, for the whole account) - trader once apps are sold.

@@ -53,16 +53,20 @@ public sealed class AboutPageTests
                 var touch = new Touch(window);
                 Button row = page.FindControl<Button>("PrivacyRow")!;
                 TextBlock text = page.FindControl<TextBlock>("PrivacyText")!;
+                Button policy = page.FindControl<Button>("PrivacyPolicyRow")!;
                 Assert.True(row.IsEffectivelyVisible);
                 Assert.False(text.IsEffectivelyVisible);
+                Assert.False(policy.IsEffectivelyVisible);
 
                 touch.Tap(row);
                 Assert.True(text.IsEffectivelyVisible);
+                Assert.True(policy.IsEffectivelyVisible);
 
                 // Not a second tap of a double tap.
                 Dispatcher.UIThread.RunJobs();
                 touch.Tap(row);
                 Assert.False(text.IsEffectivelyVisible);
+                Assert.False(policy.IsEffectivelyVisible);
             }
             finally
             {
@@ -87,10 +91,9 @@ public sealed class AboutPageTests
                     .GetVisualDescendants().OfType<TextBlock>().Where(text => text.Inlines?.Count > 0).ToList();
 
                 TextBlock heading = texts.First();
-                Assert.Equal("Version 1.0.0-alpha.1, 2026-December-11", string.Concat(heading.Inlines!.OfType<Run>().Select(run => run.Text)));
-                Assert.Equal(FontWeight.Bold, heading.Inlines!.OfType<Run>().Single(run => run.Text == "1.0.0-alpha.1").FontWeight);
-                Assert.Contains(texts, text => text.Inlines!.OfType<Run>().Any(run => run.Text == "Application"));
-                Assert.True(texts.Count > 5);
+                Assert.Equal("Version 1.0.0, 2026-December-12", string.Concat(heading.Inlines!.OfType<Run>().Select(run => run.Text)));
+                Assert.Equal(FontWeight.Bold, heading.Inlines!.OfType<Run>().Single(run => run.Text == "1.0.0").FontWeight);
+                Assert.Contains(texts, text => text.Inlines!.OfType<Run>().Any(run => run.Text == "First public version"));
             }
             finally
             {

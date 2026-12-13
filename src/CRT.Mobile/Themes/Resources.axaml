@@ -118,6 +118,10 @@
          buttons beside it. -->
     <Thickness x:Key="NavigationPageTopBarMargin">8,4,8,4</Thickness>
 
+    <!-- The room the iPad's window controls take at the left of a bar - none but on an iPad
+         (Views/WindowControls.cs), where MainView sets its own. -->
+    <Thickness x:Key="WindowControlsPadding">0</Thickness>
+
     <!-- The same in both themes, as on the desktop. -->
     <SolidColorBrush x:Key="Schematics_TemporaryBar_Bg">Khaki</SolidColorBrush>
     <SolidColorBrush x:Key="Schematics_TemporaryBar_Fg">Black</SolidColorBrush>

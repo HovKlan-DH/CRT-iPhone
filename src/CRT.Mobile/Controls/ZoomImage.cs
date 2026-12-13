@@ -263,6 +263,20 @@ public sealed class ZoomImage : Control, ICustomHitTest
     // Where a picture pixel is drawn in the control - a swipe's shift included - for the tests.
     internal Point OnScreen(Point imagePoint) => imagePoint.Transform(this.view.Transform) + new Vector(this.swipeShift, 0);
 
+#if DEBUG
+    // The start shortcut's zoom (StartShortcut, CRT_START's "zoom:"): `times` the whole picture's
+    // size, the picture pixel `at` in the middle - as near as the picture's edges let it come. At
+    // once, no glide, and a glide under way stops: it would pan away from the zoom.
+    internal void ZoomForStart(Point at, double times)
+    {
+        this.StopGliding();
+        this.view.Fit();
+        this.view.ZoomAt(at.Transform(this.view.Transform), times);
+        this.view.PanTo(this.view.OffsetCentring(at));
+        this.InvalidateVisual();
+    }
+#endif
+
     // Every point of the control takes the fingers, not only where something is drawn.
     public bool HitTest(Point point) => new Rect(this.Bounds.Size).Contains(point);
 

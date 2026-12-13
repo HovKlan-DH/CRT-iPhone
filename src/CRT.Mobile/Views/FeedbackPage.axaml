@@ -6,9 +6,11 @@
              Header="{Binding}">
     <!-- A sheet over the app (MainView.OpenSheetAsync), which has no navigation bar of its own:
          its own row at the top instead - Cancel, its title, Send - as an iPhone writes a mail.
-         What is typed sits at the top, above where the keyboard comes up. -->
+         What is typed sits at the top, above where the keyboard comes up. On an iPad, the row
+         starts right of the window's controls (WindowControlsPadding, MainView). -->
     <Grid RowDefinitions="Auto,*">
-        <Border Background="{DynamicResource NavigationBarBackground}" BorderBrush="{DynamicResource Panel_Border}" BorderThickness="0,0,0,1">
+        <Border Background="{DynamicResource NavigationBarBackground}" BorderBrush="{DynamicResource Panel_Border}" BorderThickness="0,0,0,1"
+                Padding="{DynamicResource WindowControlsPadding}">
             <Grid ColumnDefinitions="*,Auto,*" Height="48" Margin="4,0">
                 <Button x:Name="CancelButton" Classes="bar" Content="Cancel" HorizontalAlignment="Left"
                         Command="{Binding CloseCommand}" IsVisible="{Binding !IsSent}" />

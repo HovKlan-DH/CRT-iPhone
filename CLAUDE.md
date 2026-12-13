@@ -17,7 +17,7 @@ now and Android later. It is the project owner's first App Store app.
 - `src/CRT.Mobile.iOS/` - the iPhone app: starts the shared project, and opens files in Quick Look and links in
   Safari for it (`IosOpener.cs`, set as `Views/PlatformOpener.Current` - Avalonia 12.2.1's own launcher shows no
   file on iOS). The home-screen name is in its `Info.plist`; the bundle id and build number in its `.csproj`; the
-  version (`1.0.0-alpha.1`) in `Directory.Build.props`, which About and the feedback mail's subject show whole and
+  version (`1.0.0`) in `Directory.Build.props`, which About and the feedback mail's subject show whole and
   the App Store gets only the numbers of (`1.0.0`, its `ApplicationDisplayVersion` - the App Store refuses a
   label). **The version must be `CHANGELOG.md`'s newest** (`ChangelogTests`): the repository's changelog, written by
   hand in the desktop CRT's form (the comment at its top shows it), embedded in the app and shown on About
@@ -30,7 +30,8 @@ now and Android later. It is the project owner's first App Store app.
   script's header has the command).
 - **Licensed GPL v3 with an app store permission** (`LICENSE`, owner's decision, 2026-12-11): the official
   GPL text, then a section 7 permission to pass the app on through an app store, in the desktop CRT's layout.
-  Public on GitHub (`HovKlan-DH/CRT-iPhone`); `.gitignore` keeps `.claude/` and Apple signing files out. The
+  Public on GitHub (`HovKlan-DH/CRT-iPhone`), its `README.md` only pointing to the desktop CRT's project page - the
+  main page (owner request, 2026-12-13); `.gitignore` keeps `.claude/` and Apple signing files out. The
   app shows its licence and every shipped component's on About > Licences (`Logic/Licences.cs`, the texts in
   `src/CRT.Mobile/Licences/`, each copied from the component's own files, its header naming the version), and
   `THIRD-PARTY-NOTICES.md` lists them. **A package added or upgraded changes its text, `Licences.All` and that
@@ -41,6 +42,17 @@ now and Android later. It is the project owner's first App Store app.
   that should click (not a Button) calls `PerformFeedback` and joins that style with the class `tappable`.
 - `src/CRT.Mobile.Desktop/` - the phone app in a phone-sized window on the Mac, for trying a change in seconds.
   Never shipped.
+- `store/` - the App Store listing: `listing.md`, every App Store Connect field ready to paste (its texts within
+  Apple's limits), and `screenshots/`, 6.9" (1320 x 2868, the size Apple requires), in upload order. Taken with
+  `CRT_START` in an iPhone 17 Pro Max simulator set to US English (`xcrun simctl spawn <udid> defaults write -g
+  AppleLocale -string en_US`, then a reboot - the Mac's Danish clock showed "09.41"), its status bar fixed with
+  `xcrun simctl status_bar <udid> override --time 9:41 --batteryState charged --batteryLevel 100`; a component's
+  baseline thumbnails need about 30 s to load the first time. The schematics zoomed in with `zoom:`
+  (`...|Top (replica)|U7|zoom:3@0.3544,0.5586` - below U7, so the picture's white margin above the board stays
+  out - the pins with `...|Board layout|U7|#pins|zoom:3` in the dark theme and `"sheetShare":0.6`,
+  `...|Bottom (replica)|net:~{RESET}|zoom:2.4@0.715,0.4`). Installing the app again moves its data folder, so ask
+  `get_app_container` again before writing its `settings.json`. Retaken when a page they show changes, then made RGB
+  without an alpha channel (`swift tools/store-screenshots/flatten.swift store/screenshots/*.png`).
 - `tests/CRT.Mobile.Tests/` - xunit v3, like the desktop CRT's tests. A test that needs real controls runs them on
   Avalonia's headless platform through `Shared/UiTest.cs`, and `Shared/Touch.cs` puts real touches on the window
   (Avalonia's own touch device: hit testing, capture, gesture recognisers, tap counting), since the desktop preview's
@@ -65,6 +77,13 @@ now and Android later. It is the project owner's first App Store app.
 - A page further in is pushed (`INavigator.OpenAsync`); a task of its own - the feedback - is a **sheet** sliding up
   over the app (`OpenSheetAsync`, Avalonia's modal), as an iPhone writes a mail. A sheet has no navigation bar:
   its page draws its own top row (Cancel, title, Send).
+- **On an iPad (iPadOS 26 and later) a window's top-left corner holds its window controls** (the three dots), which
+  covered the back arrow, the first page's icon and the sheet's Cancel (found 2026-12-13). Their width is UIKit's
+  horizontally adapted safe area minus the plain one (`src/CRT.Mobile.iOS/IosWindowControls.cs`, handed to the
+  shared project as `Views/WindowControls.Width`; 66 pt on an iPad Air 11"), and an iPhone's is 0. `MainView` moves
+  the navigation bar's row right by it (the row's margin: on iOS Avalonia sets the bar's own padding to the safe
+  area) and gives a sheet's top row the resource `WindowControlsPadding`. A page drawing its own top row uses that
+  resource too. Seen in the iPad Air 11-inch simulator, which opens the app in a window.
 
 ## The data is the desktop CRT's public API
 
@@ -102,7 +121,11 @@ copy is shown instead.
   it is also tried every 15 minutes while the app runs (2 after a try with no answer, and at once when turned back
   on), so a day that changed is checked in for: iOS keeps an app suspended for days (owner request, 2026-12-12). A
   settings file there but unreadable keeps statistics off that run, unless it plainly says they are on. About's Privacy text says what the server keeps of each - it
-  changes with anything sent.
+  changes with anything sent, and so do the iOS app's privacy manifest
+  (`src/CRT.Mobile.iOS/Resources/PrivacyInfo.xcprivacy`, which App Store Connect requires; its header says how its
+  API reasons were found), the website's privacy policy (`classic-repair-toolbox.dk/privacy/`, in the website's own
+  repository; the App Store asks for it in the app too, so About's privacy note links to it) and the "App Privacy"
+  answers in App Store Connect.
 - **The colours are the desktop CRT's** (owner request, 2026-12-11: "follow the same theme coloring as within the CRT
   application for everything"): `Themes/Resources.axaml` names and values each brush as the desktop's
   `src/CRT.App/Main/App.axaml` does, light and dark, and `Themes/Styles.axaml` has its Fluent palette. A new page
@@ -158,10 +181,17 @@ CRT_START="Commodore/C64/250407|Board layout|U7" dotnet run --project src/CRT.Mo
 A fourth part opens a pin's baseline (`...|U7|2`), one of the component's pictures (`...|U7|Pinout`) or one of its
 files (`...|U7|Datasheet for 6510`), or scrolls the panel to its pins (`...|U7|#pins`).
 A third part `net:<KiCad net name>` traces that net instead, as a tap on it would
-(`"Commodore/C64/250407|Bottom (replica)|net:~{RESET}"`). `CRT_START="Settings"` and `CRT_START="About"` open those
+(`"Commodore/C64/250407|Bottom (replica)|net:~{RESET}"`). A part `zoom:<times>` anywhere after the schematic zooms it,
+once its picture has come, to that many times the whole picture, the chosen component in the middle - or, as
+`zoom:<times>@<x>,<y>`, the point at those fractions of the picture's width and height
+(`"Commodore/C64/250407|Board layout|U7|zoom:3"`). `CRT_START="Settings"` and `CRT_START="About"` open those
 pages, `CRT_START="Feedback"` the feedback sheet, and a hardware's name its list of boards (`CRT_START="Commodore 64"`).
 `CRT_START="About|Privacy"` unfolds About's privacy note, scrolled into view; `CRT_START="About|Licences"` its licences, and a third
 part opens one's text (`"About|Licences|.NET"`).
+
+**`CRT_LANDSCAPE` set turns a Debug build to landscape** a second after it starts (`AppDelegate`), as turning the phone
+would - the simulator has no command for it: `SIMCTL_CHILD_CRT_LANDSCAPE=1 xcrun simctl launch ...`, with or without
+`CRT_START`. Every page was checked in landscape on 2026-12-13 (the app allows it on the iPhone) and needed no change.
 
 The phone's copy of the data is in the app's `Library/Caches/CRT-Mobile` (`xcrun simctl get_app_container <udid>
 dk.classic-repair-toolbox.crt data`); on the Mac preview, `~/Library/Caches/CRT-Mobile`. Delete it to start empty.

@@ -172,6 +172,56 @@ public sealed class MainViewTests : IDisposable
         });
     }
 
+    // The iPad's window controls (WindowControls, found 2026-12-13 in the iPad simulator): they
+    // covered the back arrow and the feedback sheet's Cancel. Both now start right of them - asked
+    // again when the window's size changes, as the controls come and go with the iPad's window
+    // modes; without them, where they always did.
+    [Fact]
+    public void On_an_iPad_the_bars_start_right_of_its_window_controls()
+    {
+        UiTest.Run(() =>
+        {
+            double controls = 0;
+            WindowControls.Width = () => controls;
+            (Window window, MainView main) = this.Start();
+
+            try
+            {
+                SettingsPage settings = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender()));
+                Button back = main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_BackButton");
+                double edge = back.TranslatePoint(default, window)!.Value.X;
+
+                // The iPad put the app in a window, with its controls: the size changes with it.
+                controls = 70;
+                window.Width = 390;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+
+                Assert.Equal(edge + 70, back.TranslatePoint(default, window)!.Value.X, precision: 3);
+
+                // As Avalonia does on iOS, which the headless platform does not: the bar's padding
+                // set to the safe area, the status bar above its row. That must not undo the room -
+                // it did when the room was the bar's padding.
+                Border bar = main.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_NavigationBar");
+                bar.Padding = new Thickness(0, 32, 0, 0);
+                window.UpdateLayout();
+
+                Assert.Equal(edge + 70, back.TranslatePoint(default, window)!.Value.X, precision: 3);
+
+                new Touch(window).Tap(settings.FindControl<Button>("FeedbackRow")!);
+
+                FeedbackPage sheet = Assert.IsType<FeedbackPage>(Assert.Single(main.ModalStack));
+                Button cancel = sheet.FindControl<Button>("CancelButton")!;
+                Assert.InRange(cancel.TranslatePoint(default, window)!.Value.X, 70, 90);
+            }
+            finally
+            {
+                WindowControls.Width = null;
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void A_theme_tapped_in_settings_turns_the_app_at_once()
     {

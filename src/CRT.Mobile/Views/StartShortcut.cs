@@ -1,7 +1,10 @@
 #if DEBUG
+using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CRT.Mobile.Controls;
 using CRT.Mobile.ViewModels;
 
 namespace CRT.Mobile.Views;
@@ -25,6 +28,14 @@ namespace CRT.Mobile.Views;
 //
 //   CRT_START="Commodore/C64/250407|Top (replica)|net:~{RESET}" dotnet run --project src/CRT.Mobile.Desktop
 //
+// A part "zoom:<times>" anywhere after the schematic zooms it to that many times the whole
+// picture's size, once the picture has come, with the chosen component in the middle - or, given
+// "@<x>,<y>" as fractions of the picture's width and height, that point (made for the App Store
+// screenshots, owner request, 2026-12-13, as nothing can pinch in the simulator):
+//
+//   CRT_START="Commodore/C64/250407|Board layout|U7|zoom:3" dotnet run --project src/CRT.Mobile.Desktop
+//   CRT_START="Commodore/C64/250407|Bottom (replica)|net:~{RESET}|zoom:2.5@0.73,0.4" dotnet run --project src/CRT.Mobile.Desktop
+//
 // "Settings" and "About" open those pages, "Feedback" the feedback sheet over Settings, and a
 // hardware's name its list of boards:
 //
@@ -44,10 +55,46 @@ namespace CRT.Mobile.Views;
 // ###########################################################################################
 internal static class StartShortcut
 {
+    private const string ZoomPart = "zoom:";
+
+    // How long the schematic's picture is waited for before a zoom is given up - a large one
+    // downloads in a few seconds.
+    private static readonly TimeSpan PictureWait = TimeSpan.FromSeconds(60);
+
+    // A zoom part read: "zoom:3" is 3 times the whole picture, at the chosen component (At null);
+    // "zoom:2.5@0.73,0.4" at that point, in fractions of the picture's width and height. Null for
+    // any other part, or a zoom that does not read.
+    internal static (double Times, Point? At)? ZoomOf(string part)
+    {
+        if (!part.StartsWith(StartShortcut.ZoomPart, StringComparison.Ordinal))
+            return null;
+
+        string[] halves = part[StartShortcut.ZoomPart.Length..].Split('@');
+
+        if (halves.Length > 2 || !StartShortcut.TryNumber(halves[0], out double times) || times <= 0)
+            return null;
+
+        if (halves.Length == 1)
+            return (times, null);
+
+        string[] xy = halves[1].Split(',');
+
+        return xy.Length == 2 && StartShortcut.TryNumber(xy[0], out double x) && StartShortcut.TryNumber(xy[1], out double y)
+            ? (times, new Point(x, y))
+            : null;
+    }
+
+    // A finite number: NumberStyles.Float also reads "NaN" and "Infinity", which slip past "times <= 0"
+    // and leave the picture drawn nowhere (code review, 2026-12-13).
+    private static bool TryNumber(string text, out double number) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && double.IsFinite(number);
+
     public static async Task OpenAsync(HardwareListViewModel hardwareList, NavigationPage stack)
     {
-        string[] parts = (Environment.GetEnvironmentVariable("CRT_START") ?? string.Empty).Split('|', StringSplitOptions.TrimEntries);
-        string boardId = parts[0];
+        string[] given = (Environment.GetEnvironmentVariable("CRT_START") ?? string.Empty).Split('|', StringSplitOptions.TrimEntries);
+        (double Times, Point? At)? zoom = given.Select(StartShortcut.ZoomOf).FirstOrDefault(z => z is not null);
+        string[] parts = given.Where(part => !part.StartsWith(StartShortcut.ZoomPart, StringComparison.Ordinal)).ToArray();
+        string boardId = parts.Length > 0 ? parts[0] : string.Empty;
 
         if (boardId.Length == 0)
             return;
@@ -110,18 +157,18 @@ internal static class StartShortcut
 
         await schematic.OpenCommand.ExecuteAsync(null);
 
-        if (parts.Length < 3 || stack.CurrentPage?.DataContext is not SchematicViewModel schematicPage)
+        if (stack.CurrentPage is not { DataContext: SchematicViewModel schematicPage } page)
             return;
 
-        if (parts[2].StartsWith("net:", StringComparison.Ordinal))
-        {
+        if (parts.Length > 2 && parts[2].StartsWith("net:", StringComparison.Ordinal))
             schematicPage.Trace(parts[2]["net:".Length..]);
-            return;
-        }
+        else if (parts.Length > 2)
+            schematicPage.Select(parts[2]);
 
-        schematicPage.Select(parts[2]);
+        if (zoom is { } asked)
+            await StartShortcut.ZoomAsync(page, schematicPage, asked.Times, asked.At);
 
-        if (parts.Length < 4 || schematicPage.Selected is not { } panel)
+        if (parts.Length < 4 || parts[2].StartsWith("net:", StringComparison.Ordinal) || schematicPage.Selected is not { } panel)
             return;
 
         if (parts[3] == "#pins")
@@ -136,6 +183,36 @@ internal static class StartShortcut
             await picture.OpenCommand.ExecuteAsync(null);
         else if (panel.Files.FirstOrDefault(f => f.Name == parts[3]) is { } file)
             await file.OpenCommand.ExecuteAsync(null);
+    }
+
+    // Once the schematic's picture has come and the chosen component's panel and glide are done:
+    // the picture zoomed, the point - or the component, or else the picture's middle - in the middle.
+    private static async Task ZoomAsync(Page page, SchematicViewModel schematicPage, double times, Point? fraction)
+    {
+        DateTime giveUp = DateTime.UtcNow + StartShortcut.PictureWait;
+        ZoomImage? picture = null;
+
+        while ((picture = page.GetVisualDescendants().OfType<ZoomImage>().FirstOrDefault())?.Source is null)
+        {
+            if (DateTime.UtcNow > giveUp)
+                return;
+
+            await Task.Delay(100);
+        }
+
+        // The panel laid out, and the glide to the component (ZoomImage.GlideTime) over.
+        await Task.Delay(500);
+
+        if (picture.Source is not { } bitmap)
+            return;
+
+        double width = bitmap.PixelSize.Width;
+        double height = bitmap.PixelSize.Height;
+        Point at = fraction is { } f
+            ? new Point(f.X * width, f.Y * height)
+            : schematicPage.CentreOn?.Area.Center ?? new Point(width / 2, height / 2);
+
+        picture.ZoomForStart(at, times);
     }
 }
 #endif

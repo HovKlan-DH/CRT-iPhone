@@ -13,7 +13,7 @@ public sealed class AboutViewModelTests
     {
         var page = new AboutViewModel(new RecordingNavigator());
 
-        Assert.Equal("Version 1.0.0-alpha.1", page.Version);
+        Assert.Equal("Version 1.0.0", page.Version);
     }
 
     [Fact]
@@ -42,6 +42,17 @@ public sealed class AboutViewModelTests
 
         page.TogglePrivacyCommand.Execute(null);
         Assert.False(page.ShowsPrivacy);
+    }
+
+    // The App Store asks for the privacy policy in the app as well as in the listing.
+    [Fact]
+    public void The_privacy_policy_opens_on_the_web()
+    {
+        var navigator = new RecordingNavigator();
+        var page = new AboutViewModel(navigator);
+
+        page.PrivacyPolicy.OpenCommand.Execute(null);
+        Assert.Equal("https://classic-repair-toolbox.dk/privacy/", Assert.Single(navigator.Links).AbsoluteUri);
     }
 
     // Folded away as Privacy is (owner request, 2026-12-11); a licence's row opens its text, the
@@ -74,7 +85,7 @@ public sealed class AboutViewModelTests
     {
         var page = new AboutViewModel(new RecordingNavigator());
 
-        Assert.Equal("1.0.0-alpha.1", page.Changelog[0].Version);
+        Assert.Equal("1.0.0", page.Changelog[0].Version);
         Assert.Contains(page.Changelog, line => line.Kind == ChangelogLineKind.Item);
     }
 
