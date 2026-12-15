@@ -81,7 +81,7 @@ public sealed class AppTests : IDisposable
                 AppTests.PageAfter<HardwareListPage>(main);
                 UiTest.Pass(TimeSpan.FromMilliseconds(500));
                 var about = new AboutViewModel(main);
-                var late = new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path));
+                var late = new SettingsViewModel(main, this.settings, this.server.ClientCachingIn(this.cache.Path));
 
                 // The first page's own opening waits for its slide, which the test platform never
                 // finishes: not waited for.
@@ -102,9 +102,9 @@ public sealed class AppTests : IDisposable
         });
     }
 
-    // The Settings row, then About, then a licence's text - and back out to the first page.
+    // The About row, then a licence's text - and back out to the first page.
     [Fact]
-    public void Settings_About_and_a_licence_open_in_turn_from_the_first_page_and_back_leads_out()
+    public void About_and_a_licence_open_in_turn_from_the_first_page_and_back_leads_out()
     {
         UiTest.Run(() =>
         {
@@ -113,9 +113,6 @@ public sealed class AppTests : IDisposable
             try
             {
                 var touch = new Touch(window);
-
-                touch.Tap(main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "SettingsRow"));
-                AppTests.PageAfter<SettingsPage>(main);
 
                 AppTests.TapRow(touch, main, "About");
                 AppTests.PageAfter<AboutPage>(main);
@@ -128,8 +125,6 @@ public sealed class AppTests : IDisposable
                 Button back = AppTests.BackArrow(main);
                 touch.Tap(back);
                 AppTests.PageAfter<AboutPage>(main);
-                touch.Tap(back);
-                AppTests.PageAfter<SettingsPage>(main);
                 touch.Tap(back);
                 AppTests.PageAfter<HardwareListPage>(main);
             }
@@ -326,6 +321,10 @@ public sealed class AppTests : IDisposable
                 UiTest.WaitFor(() => !OverlayLayer.GetOverlayLayer(main)!.Children.OfType<AlertPopup>().Any());
                 Assert.IsType<SettingsPage>(main.CurrentPage);
                 Assert.Equal(held, settings.SavedData);
+
+                // With no question open, Escape goes back - to the first page, which has the feedback.
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                AppTests.PageAfter<HardwareListPage>(main);
 
                 AppTests.TapRow(touch, main, "Send feedback");
                 FeedbackPage feedback = AppTests.PageAfter<FeedbackPage>(main);

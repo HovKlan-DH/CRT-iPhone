@@ -31,7 +31,7 @@ public sealed class SettingsViewModelTests : IDisposable
         Directory.CreateDirectory(Path.Combine(this.CacheFolder, "Files", "ab"));
         await System.IO.File.WriteAllBytesAsync(Path.Combine(this.CacheFolder, "main.json"), new byte[1024], TestContext.Current.CancellationToken);
         await System.IO.File.WriteAllBytesAsync(Path.Combine(this.CacheFolder, "Files", "ab", "x.png"), new byte[1536 * 1024], TestContext.Current.CancellationToken);
-        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), this.Data);
         Assert.Null(page.SavedData);
 
         await page.CountSavedDataAsync();
@@ -42,7 +42,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task A_phone_with_no_data_yet_says_so_in_bytes()
     {
-        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), this.Data);
 
         await page.CountSavedDataAsync();
 
@@ -55,7 +55,7 @@ public sealed class SettingsViewModelTests : IDisposable
     public async Task Delete_downloaded_data_asks_first_then_deletes_it_all_and_counts_again()
     {
         await this.SaveSomeData();
-        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), this.Data);
         await page.CountSavedDataAsync();
         Assert.True(page.DeleteDataCommand.CanExecute(null));
         var shown = new List<string?>();
@@ -81,7 +81,7 @@ public sealed class SettingsViewModelTests : IDisposable
     public async Task Delete_downloaded_data_cancelled_keeps_it()
     {
         await this.SaveSomeData();
-        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), this.Data);
         await page.CountSavedDataAsync();
         this.navigator.Answer = false;
 
@@ -97,7 +97,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Delete_downloaded_data_waits_for_the_count_and_for_something_to_delete()
     {
-        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), this.Data);
         Assert.False(page.DeleteDataCommand.CanExecute(null));
 
         await page.CountSavedDataAsync();
@@ -109,7 +109,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public async Task Fun_facts_under_usage_statistics_opens_the_fun_facts_page()
     {
-        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), this.Data);
 
         await page.FunFacts.OpenCommand.ExecuteAsync(null);
 
@@ -127,7 +127,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public void Updates_over_wifi_only_start_off_and_switched_on_are_saved()
     {
-        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender(), this.Data);
+        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), this.Data);
         Assert.False(page.UpdatesOnWifiOnly);
 
         page.UpdatesOnWifiOnly = true;
@@ -139,7 +139,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public void A_theme_chosen_is_put_on_at_once_marked_and_saved()
     {
-        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender(), this.Data);
+        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), this.Data);
         Assert.Equal(["System", "Light", "Dark"], page.Themes.Select(t => t.Name));
         Assert.Equal(["System"], page.Themes.Where(t => t.IsChosen).Select(t => t.Name));
 
@@ -156,7 +156,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public void Usage_statistics_start_on_and_switched_off_are_saved_and_put_on()
     {
-        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender(), this.Data);
+        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), this.Data);
         Assert.True(page.SendUsage);
 
         page.SendUsage = false;
@@ -169,7 +169,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [Fact]
     public void The_click_and_the_vibration_are_saved_and_put_on_when_switched()
     {
-        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), new FeedbackServer().Sender(), this.Data);
+        var page = new SettingsViewModel(this.navigator, PhoneSettings.Load(this.File), this.Data);
         var changed = new List<string?>();
         page.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
@@ -183,26 +183,5 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.False(saved.TapVibration);
         Assert.Equal(["TapSound", "TapVibration", "TapVibration"], changed);
         Assert.Equal(3, this.navigator.SettingsApplied);
-    }
-
-    [Fact]
-    public async Task About_opens_from_settings()
-    {
-        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
-
-        await page.OpenAboutCommand.ExecuteAsync(null);
-
-        Assert.IsType<AboutViewModel>(Assert.Single(this.navigator.Pages));
-    }
-
-    // A page further in, as About is (owner request, 2026-12-14 - it was a sheet over Settings).
-    [Fact]
-    public async Task Send_feedback_opens_the_feedback_page()
-    {
-        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
-
-        await page.OpenFeedbackCommand.ExecuteAsync(null);
-
-        Assert.IsType<FeedbackViewModel>(Assert.Single(this.navigator.Pages));
     }
 }

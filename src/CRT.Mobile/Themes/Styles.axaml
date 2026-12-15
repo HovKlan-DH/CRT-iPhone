@@ -94,6 +94,9 @@
     <Style Selector="Border.listCard > Button.row">
         <Setter Property="BorderThickness" Value="0" />
     </Style>
+    <Style Selector="Border.listCard > StackPanel > Button.row:nth-last-child(1)">
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
 
     <!-- A row inside a panel that has its own margins: no padding at the sides. -->
     <Style Selector="Button.row.compact">

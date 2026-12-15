@@ -100,37 +100,42 @@ internal static class StartShortcut
         if (boardId.Length == 0)
             return;
 
-        if (boardId is "Settings" or "About" or "Feedback")
+        // About and the feedback are rows of the first page, as Settings is (2026-12-15).
+        if (boardId == "About")
+        {
+            await hardwareList.OpenAboutCommand.ExecuteAsync(null);
+
+            if (parts.Length > 1 && parts[1] == "Privacy" && stack.CurrentPage?.DataContext is AboutViewModel privacy)
+            {
+                privacy.TogglePrivacyCommand.Execute(null);
+
+                // Scrolled into view once laid out: it opens below the phone's screen.
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+                stack.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Name == "PrivacyText")?.BringIntoView();
+            }
+
+            if (parts.Length > 1 && parts[1] == "Licences" && stack.CurrentPage?.DataContext is AboutViewModel about)
+            {
+                about.ToggleLicencesCommand.Execute(null);
+
+                if (parts.Length > 2 && about.Licences.FirstOrDefault(l => l.Name == parts[2]) is { } licence)
+                    await licence.OpenCommand.ExecuteAsync(null);
+            }
+
+            return;
+        }
+
+        if (boardId == "Feedback")
+        {
+            await hardwareList.OpenFeedbackCommand.ExecuteAsync(null);
+            return;
+        }
+
+        if (boardId == "Settings")
         {
             await hardwareList.OpenSettingsCommand.ExecuteAsync(null);
 
-            if (stack.CurrentPage?.DataContext is not SettingsViewModel settings)
-                return;
-
-            if (boardId == "About")
-            {
-                await settings.OpenAboutCommand.ExecuteAsync(null);
-
-                if (parts.Length > 1 && parts[1] == "Privacy" && stack.CurrentPage?.DataContext is AboutViewModel privacy)
-                {
-                    privacy.TogglePrivacyCommand.Execute(null);
-
-                    // Scrolled into view once laid out: it opens below the phone's screen.
-                    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                    stack.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Name == "PrivacyText")?.BringIntoView();
-                }
-
-                if (parts.Length > 1 && parts[1] == "Licences" && stack.CurrentPage?.DataContext is AboutViewModel about)
-                {
-                    about.ToggleLicencesCommand.Execute(null);
-
-                    if (parts.Length > 2 && about.Licences.FirstOrDefault(l => l.Name == parts[2]) is { } licence)
-                        await licence.OpenCommand.ExecuteAsync(null);
-                }
-            }
-            else if (boardId == "Feedback")
-                await settings.OpenFeedbackCommand.ExecuteAsync(null);
-            else if (parts.Length > 1 && parts[1] == "Delete")
+            if (parts.Length > 1 && parts[1] == "Delete" && stack.CurrentPage?.DataContext is SettingsViewModel settings)
             {
                 // Once the data is counted, which the popup names - not awaited: it waits for a tap.
                 for (int wait = 0; wait < 100 && !settings.DeleteDataCommand.CanExecute(null); wait++)

@@ -189,12 +189,13 @@ public sealed class SchematicPageTests : IDisposable
                 Assert.Equal("U7", model.Selected?.Label);
 
                 // Edge to edge, filling the width; what is over the picture inside the safe area
-                // (an iPhone 17 Pro Max's, sideways).
+                // (an iPhone 17 Pro Max's, sideways), and short of "Keep screen on" in the top
+                // right corner (44 points, 8 between).
                 ZoomImage picture = page.FindControl<ZoomImage>("Picture")!;
                 Assert.False(page.AutomaticallyApplySafeAreaPadding);
                 Assert.True(picture.FillsWidth);
                 page.SafeAreaPadding = new Thickness(62, 0, 62, 20);
-                Assert.Equal(new Thickness(70, 8, 70, 8), page.FindControl<StackPanel>("OverPicture")!.Margin);
+                Assert.Equal(new Thickness(70, 8, 70 + 44 + 8, 8), page.FindControl<StackPanel>("OverPicture")!.Margin);
                 Assert.Equal(new Thickness(62, 0, 62, 0), page.FindControl<StatusPanel>("Status")!.Margin);
 
                 // Upright, as iOS then says: no safe area here (the headless window's).
@@ -277,7 +278,7 @@ public sealed class SchematicPageTests : IDisposable
                 page.SafeAreaPadding = new Thickness(0, 24, 0, 20);
 
                 Assert.False(page.AutomaticallyApplySafeAreaPadding);
-                Assert.Equal(new Thickness(8 + 66, 8 + 24, 8, 8), page.FindControl<StackPanel>("OverPicture")!.Margin);
+                Assert.Equal(new Thickness(8 + 66, 8 + 24, 8 + 44 + 8, 8), page.FindControl<StackPanel>("OverPicture")!.Margin);
                 Assert.Equal(new Thickness(66, 24, 0, 0), page.FindControl<StatusPanel>("Status")!.Margin);
             }
             finally
@@ -404,9 +405,9 @@ public sealed class SchematicPageTests : IDisposable
         });
     }
 
-    // "Keep screen on" in a bottom corner of the picture (owner requests, 2026-12-15: "always
-    // visible"): the right upright, and the left sideways, where the bar is gone - there inside
-    // the safe area. Its note is on its side towards the middle. Off on the page's own colours; a
+    // "Keep screen on" in a right corner of the picture (owner requests, 2026-12-15: "always
+    // visible"): the bottom upright, and the top sideways, where the bar is gone - there inside
+    // the safe area. Its note is on its left. Off on the page's own colours; a
     // tap turns it on, in the desktop's green, says so beside it, and does not reach the picture
     // under it, where it would have let the chosen component go.
     [Fact]
@@ -448,8 +449,9 @@ public sealed class SchematicPageTests : IDisposable
                 Assert.Equal(Where(toggle).Left - 8, Where(note).Right);
                 Assert.Equal("U7", model.Selected?.Label);
 
-                // Sideways, with an iPhone 17 Pro Max's safe area: the bottom left corner, clear of
-                // the screen's corner and its home indicator, the note on its right.
+                // Sideways, with an iPhone 17 Pro Max's safe area: the top right corner (owner
+                // request, 2026-12-15), clear of the screen's corner, the note on its left - and the
+                // traced bar over the picture's top stopping short of it, its Clear not under it.
                 (window.Width, window.Height) = (800, 400);
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
@@ -458,8 +460,9 @@ public sealed class SchematicPageTests : IDisposable
 
                 Assert.False(NavigationPage.GetHasNavigationBar(page));
                 Assert.True(toggle.IsEffectivelyVisible);
-                Assert.Equal(new Point(8 + 62, picture.Bounds.Height - 8 - 20), Where(toggle).BottomLeft);
-                Assert.Equal(Where(toggle).Right + 8, Where(note).Left);
+                Assert.Equal(new Point(picture.Bounds.Width - 8 - 62, 8), Where(toggle).TopRight);
+                Assert.Equal(Where(toggle).Left - 8, Where(note).Right);
+                Assert.Equal(Where(toggle).Left - 8, Where(page.FindControl<StackPanel>("OverPicture")!).Right);
 
                 // Upright again: back in the bottom right corner, the note on its left.
                 page.SafeAreaPadding = default;

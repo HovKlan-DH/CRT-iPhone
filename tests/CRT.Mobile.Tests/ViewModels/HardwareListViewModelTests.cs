@@ -47,6 +47,23 @@ public sealed class HardwareListViewModelTests : IDisposable
         Assert.Equal(["250407 (long board)", "250469 (short board)"], boards.Boards.Select(b => b.Name));
     }
 
+    // Settings, the feedback and About, each a page further in from the first page (owner
+    // requests, 2026-12-14: the feedback a page as About is, not a sheet; 2026-12-15: About and the
+    // feedback moved here from Settings).
+    [Fact]
+    public async Task Settings_About_and_Send_feedback_open_their_pages()
+    {
+        await this.page.OpenSettingsCommand.ExecuteAsync(null);
+        await this.page.OpenAboutCommand.ExecuteAsync(null);
+        await this.page.OpenFeedbackCommand.ExecuteAsync(null);
+
+        Assert.Collection(
+            this.navigator.Pages,
+            page => Assert.IsType<SettingsViewModel>(page),
+            page => Assert.IsType<AboutViewModel>(page),
+            page => Assert.IsType<FeedbackViewModel>(page));
+    }
+
     [Fact]
     public async Task Offline_the_saved_list_is_shown_with_a_notice()
     {

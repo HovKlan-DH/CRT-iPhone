@@ -6,7 +6,8 @@ using CRT.Mobile.Logic;
 
 namespace CRT.Mobile.ViewModels;
 
-// The first page: every hardware the main file lists, and the way to Settings.
+// The first page: every hardware the main file lists, and the way to Settings, About and the
+// feedback.
 public sealed partial class HardwareListViewModel(DataClient data, INavigator navigator, PhoneSettings settings, FeedbackSender feedback, UsageReporter usage) : PageViewModel
 {
     // What the list was made from - every field of every row - to see whether a refresh changed it.
@@ -87,8 +88,20 @@ public sealed partial class HardwareListViewModel(DataClient data, INavigator na
 
     private static string Count(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
 
+    // Settings, the feedback and About, each a page further in, as rows of the first page's last
+    // section, in that order (owner requests, 2026-12-15: About and the feedback moved here from
+    // Settings, About after the feedback).
+    // About and the feedback under the same bar - the feedback too (owner request, 2026-12-14:
+    // "identical to the About, so it has that same header"; it was a sheet sliding up, as the
+    // phone writes a mail).
     [RelayCommand]
-    private Task OpenSettings() => navigator.OpenAsync(new SettingsViewModel(navigator, settings, feedback, data));
+    private Task OpenSettings() => navigator.OpenAsync(new SettingsViewModel(navigator, settings, data));
+
+    [RelayCommand]
+    private Task OpenAbout() => navigator.OpenAsync(new AboutViewModel(navigator));
+
+    [RelayCommand]
+    private Task OpenFeedback() => navigator.OpenAsync(new FeedbackViewModel(feedback, settings));
 }
 
 public sealed partial class HardwareItem(HardwareGroup group, Func<HardwareItem, Task> open)

@@ -138,55 +138,6 @@ public sealed class SettingsPageTests : IDisposable
         });
     }
 
-    // The rows at the page's end each open what they name, from a tap at their right end too -
-    // About and the feedback ending in "›".
-    [Fact]
-    public void Each_row_at_the_end_opens_what_it_names_from_a_tap_at_its_right_end()
-    {
-        UiTest.Run(() =>
-        {
-            (SettingsPage page, Window window) = this.Show();
-
-            try
-            {
-                ScrollViewer scroller = page.GetVisualDescendants().OfType<ScrollViewer>().First();
-                scroller.Offset = new Vector(0, scroller.Extent.Height);
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
-
-                Button about = page.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("row") && SettingsPageTests.Texts(button).FirstOrDefault() == "About");
-                Button feedback = page.FindControl<Button>("FeedbackRow")!;
-
-                Assert.Equal(["About", "›"], SettingsPageTests.Texts(about));
-                Assert.Equal(["Send feedback", "›"], SettingsPageTests.Texts(feedback));
-
-                var touch = new Touch(window);
-
-                // At the right end of the page's rows, on the row's height - not of the row itself,
-                // which a row only as wide as its words would move in with it.
-                void TapRightEnd(Button row)
-                {
-                    var rows = (Control)row.GetVisualParent()!;
-                    var at = new Point(rows.Bounds.Width - 4, row.TranslatePoint(default, rows)!.Value.Y + (row.Bounds.Height / 2));
-                    touch.Release(rows, touch.Press(rows, at), at);
-                }
-
-                TapRightEnd(about);
-                Assert.IsType<AboutViewModel>(Assert.Single(this.navigator.Pages));
-
-                TapRightEnd(feedback);
-                Assert.Equal([typeof(AboutViewModel), typeof(FeedbackViewModel)], this.navigator.Pages.Select(opened => opened.GetType()));
-            }
-            finally
-            {
-                window.Close();
-
-                foreach (PageViewModel opened in this.navigator.Pages)
-                    opened.Dispose();
-            }
-        });
-    }
-
     // The page in the desktop's colours: its headings and the rows' words in the text colour, as
     // the desktop's Configuration tab heads its sections, what is said under a row in the muted
     // one, "Fun facts" in that text in the links' colour, the chosen theme's tick in the accent's,
@@ -216,7 +167,7 @@ public sealed class SettingsPageTests : IDisposable
                 foreach (string heading in SettingsPageTests.Headings)
                     Assert.True(ColourOf(heading) == Resource("Fg"), $"The heading \"{heading}\" is in {ColourOf(heading)}.");
 
-                foreach (string words in new[] { "System", "Light", "Dark", "Click sound", "Vibration", "Download over Wi-Fi only", "Downloaded data", "Send anonymous usage statistics", "About", "Send feedback" })
+                foreach (string words in new[] { "System", "Light", "Dark", "Click sound", "Vibration", "Download over Wi-Fi only", "Downloaded data", "Send anonymous usage statistics" })
                     Assert.True(ColourOf(words) == Resource("Fg"), $"\"{words}\" is in {ColourOf(words)}.");
 
                 foreach (TextBlock said in new[] { "UsageText", "SavedDataText" }.Select(name => page.FindControl<TextBlock>(name)!))
@@ -326,7 +277,7 @@ public sealed class SettingsPageTests : IDisposable
     // The page as Settings opens: pushed in a phone-sized window, its data counted.
     private (SettingsPage Page, Window Window) Show()
     {
-        var model = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path));
+        var model = new SettingsViewModel(this.navigator, new PhoneSettings(), this.server.ClientCachingIn(this.cache.Path));
         var page = new SettingsPage { DataContext = model };
         Window window = UiTest.ShowInPages(page);
         _ = model.LoadCommand.ExecuteAsync(null);
@@ -360,7 +311,7 @@ public sealed class SettingsPageTests : IDisposable
         page.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == text);
 
     // The page's headings, top to bottom.
-    private static readonly string[] Headings = ["Theme", "When tapping a button or a schematic", "Data download", "Storage", "Usage statistics", "Classic Repair Toolbox"];
+    private static readonly string[] Headings = ["Theme", "When tapping a button or a schematic", "Data download", "Storage", "Usage statistics"];
 
     // The link in the text under the usage switch.
     private static Run FunFacts(SettingsPage page) =>

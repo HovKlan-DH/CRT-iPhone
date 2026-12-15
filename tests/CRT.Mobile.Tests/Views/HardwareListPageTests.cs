@@ -83,25 +83,44 @@ public sealed class HardwareListPageTests : IDisposable
                 Assert.True(nameAt.Right <= cardAt.Right - 16 + 0.5, $"The name ends at {nameAt.Right}, past the card's inside at {cardAt.Right - 16}.");
                 Assert.True(nameAt.Top >= cardAt.Top + 16 - 0.5, $"The name starts at {nameAt.Top}, above the card's inside at {cardAt.Top + 16}.");
 
-                // Settings under the computers, under its own heading, a row like theirs - in a card
-                // of its own, without a line under it - that opens Settings.
+                // Settings, the feedback and About under the computers, under a heading of their
+                // own, rows like theirs with no text under them, one under the other in a card of
+                // their own - a line between them, none under the last (owner requests, 2026-12-15).
                 List<Button> computers = HardwareListPageTests.Rows(page);
-                Button settings = page.FindControl<Button>("SettingsRow")!;
-                TextBlock heading = page.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "Settings" && text.Classes.Contains("heading"));
+                List<Button> more = [.. new[] { "SettingsRow", "FeedbackRow", "AboutRow" }.Select(name => page.FindControl<Button>(name)!)];
+                TextBlock heading = page.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "More" && text.Classes.Contains("heading"));
                 Rect lastComputerAt = HardwareListPageTests.OnScreen(computers[^1], window);
                 Rect headingAt = HardwareListPageTests.OnScreen(heading, window);
-                Rect settingsAt = HardwareListPageTests.OnScreen(settings, window);
                 Assert.True(headingAt.Top > lastComputerAt.Bottom, $"The heading is at {headingAt.Top}, over the last computer ending at {lastComputerAt.Bottom}.");
-                Assert.True(settingsAt.Top > headingAt.Bottom, $"The row is at {settingsAt.Top}, over its heading ending at {headingAt.Bottom}.");
-                Assert.Equal(lastComputerAt.Left, settingsAt.Left, precision: 3);
-                Assert.Equal(lastComputerAt.Width, settingsAt.Width, precision: 3);
-                Assert.Equal(new Thickness(0), settings.BorderThickness);
-                Assert.Equal(
-                    ["Settings", "Theme, downloads, storage, About and feedback", "›"],
-                    settings.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
+                Assert.True(HardwareListPageTests.OnScreen(more[0], window).Top > headingAt.Bottom, "The first row is over its heading.");
 
-                new Touch(window).Tap(settings);
-                UiTest.WaitFor(() => main.CurrentPage is SettingsPage);
+                for (int row = 0; row < more.Count; row++)
+                {
+                    Rect at = HardwareListPageTests.OnScreen(more[row], window);
+                    Assert.Equal(lastComputerAt.Left, at.Left, precision: 3);
+                    Assert.Equal(lastComputerAt.Width, at.Width, precision: 3);
+
+                    if (row > 0)
+                        Assert.Equal(HardwareListPageTests.OnScreen(more[row - 1], window).Bottom, at.Top, precision: 3);
+                }
+
+                Assert.Equal(
+                    [["Settings", "›"], ["Send feedback", "›"], ["About", "›"]],
+                    more.Select(row => row.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).ToArray()));
+                Assert.Equal([new Thickness(0, 0, 0, 1), new Thickness(0, 0, 0, 1), new Thickness(0)], more.Select(row => row.BorderThickness));
+
+                // Each opens what it names, from a tap out at its right end too.
+                var touch = new Touch(window);
+
+                foreach ((Button row, Type opens) in more.Zip([typeof(SettingsPage), typeof(FeedbackPage), typeof(AboutPage)]))
+                {
+                    HardwareListPageTests.ScrollTo(row);
+                    var rightEnd = new Point(row.Bounds.Width - 4, row.Bounds.Height / 2);
+                    touch.Release(row, touch.Press(row, rightEnd), rightEnd);
+                    UiTest.WaitFor(() => main.CurrentPage?.GetType() == opens);
+                    _ = main.PopAsync();
+                    UiTest.WaitFor(() => main.CurrentPage == page);
+                }
             }
             finally
             {
@@ -283,6 +302,13 @@ public sealed class HardwareListPageTests : IDisposable
 
     private static Border Bar(MainView main) =>
         main.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_NavigationBar");
+
+    // Scrolled to, as a finger would before tapping a row lower than the window shows.
+    private static void ScrollTo(Control row)
+    {
+        row.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private static List<Button> Rows(HardwareListPage page) =>
         page.GetVisualDescendants().OfType<Button>().Where(button => button.DataContext is HardwareItem).ToList();

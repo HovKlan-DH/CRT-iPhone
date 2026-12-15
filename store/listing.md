@@ -79,7 +79,7 @@ Connect only, never here: this repository is public on GitHub, and only App Revi
 >
 > To see the main features: tap Commodore 64, then 250407 (long board), then Board layout, and tap the chip U7 (CPU 6510, left of the middle). The panel below shows its pictures, oscilloscope baselines and pins. For KiCad traces, open "Bottom (replica)" on the same board and tap a copper trace.
 >
-> The "Settings" row at the bottom of the first page opens Settings: the theme, a click and vibration on taps, downloads over Wi-Fi only, the downloaded data's size with a way to delete it, "Send anonymous usage statistics" (on at first - the daily check-in and board views described in About > Privacy and at https://classic-repair-toolbox.dk/privacy/), and "Send feedback", which emails the developer.
+> Under "More" at the bottom of the first page: "Settings" - the theme, a click and vibration on taps, downloads over Wi-Fi only, the downloaded data's size with a way to delete it, and "Send anonymous usage statistics" (on at first - the daily check-in and board views described in About > Privacy and at https://classic-repair-toolbox.dk/privacy/); "Send feedback", which emails the developer; and "About".
 >
 > The app is the iPhone companion of the open-source desktop application Classic Repair Toolbox (https://github.com/HovKlan-DH/Classic-Repair-Toolbox) and shows the same data.
 

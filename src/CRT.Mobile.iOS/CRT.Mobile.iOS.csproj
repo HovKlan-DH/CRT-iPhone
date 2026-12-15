@@ -37,6 +37,15 @@
     phone showed iOS's blank one.
     -->
     <AppIcon>AppIcon</AppIcon>
+
+    <!--
+    *** TEMPORARY - REMOVE ONCE .NET FOR IOS SUPPORTS XCODE 27.3 (owner request, 2026-12-15). ***
+    The App Store updated Xcode to 27.3 on 2026-12-15, and .NET for iOS 27.2.10029, the newest then,
+    refuses every Xcode but 27.2. Built without that check, the app built with no warnings and ran on
+    the owner's iPhone. Once `dotnet workload update` brings a .NET for iOS made for the Xcode
+    installed (`dotnet workload list` against `xcodebuild -version`), this line goes.
+    -->
+    <ValidateXcodeVersion>false</ValidateXcodeVersion>
   </PropertyGroup>
 
   <ItemGroup>

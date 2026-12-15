@@ -56,8 +56,8 @@ public sealed class StartShortcutTests : IDisposable
     [InlineData("Commodore/C64/250407", "250407 (long board)", "HardwareListPage BoardListPage BoardPage")]
     [InlineData("Commodore/C64/250407|Schematics 1 of 2", "Schematics 1 of 2", "HardwareListPage BoardListPage BoardPage SchematicPage")]
     [InlineData("Settings", "Settings", "HardwareListPage SettingsPage")]
-    [InlineData("About", "About", "HardwareListPage SettingsPage AboutPage")]
-    [InlineData("About|Licences|.NET", ".NET", "HardwareListPage SettingsPage AboutPage LicencePage")]
+    [InlineData("About", "About", "HardwareListPage AboutPage")]
+    [InlineData("About|Licences|.NET", ".NET", "HardwareListPage AboutPage LicencePage")]
     public void A_start_lands_on_the_page_it_names_with_the_way_there_under_it(string start, string title, string pages)
     {
         UiTest.Run(() =>
@@ -223,9 +223,9 @@ public sealed class StartShortcutTests : IDisposable
         });
     }
 
-    // "Feedback": the feedback page from Settings, as Settings' "Send feedback" opens it.
+    // "Feedback": the feedback page from the first page, as its "Send feedback" opens it.
     [Fact]
-    public void Feedback_opens_the_feedback_page_from_Settings()
+    public void Feedback_opens_the_feedback_page_from_the_first_page()
     {
         UiTest.Run(() =>
         {
@@ -235,7 +235,7 @@ public sealed class StartShortcutTests : IDisposable
             {
                 UiTest.WaitFor(() => main.CurrentPage is FeedbackPage);
 
-                Assert.Equal(["HardwareListPage", "SettingsPage", "FeedbackPage"], main.NavigationStack.Select(page => page.GetType().Name));
+                Assert.Equal(["HardwareListPage", "FeedbackPage"], main.NavigationStack.Select(page => page.GetType().Name));
             }
             finally
             {

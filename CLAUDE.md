@@ -50,8 +50,9 @@ now and Android later. It is the project owner's first App Store app.
   that should click (not a Button) calls `PerformFeedback` and joins that style with the class `tappable`. A list
   pulled far enough to refresh (`PullToRefresh`) gets the vibration alone, never the click.
 - **"Keep screen on"** (owner request, 2026-12-15: "always-visible", "fast and easy to toggle", remembered for every
-  schematic): a round toggle in a bottom corner of the schematic - the right upright, the left sideways, where the
-  bar is gone (owner request, 2026-12-15) - drawn as a steaming cup, the sign Windows' PowerToys Awake and the
+  schematic): a round toggle in a right corner of the schematic - the bottom upright, the top sideways, where the
+  bar is gone (owner requests, 2026-12-15; sideways it was first the bottom left), what is over the picture's top
+  then stopping short of it - drawn as a steaming cup, the sign Windows' PowerToys Awake and the
   "Caffeine" apps use, and green while on. On, the phone's Auto-Lock waits while a schematic, or a picture opened
   from its panel, is on the screen (`MainView.KeepsScreenOn`, `PhoneSettings.KeepScreenOn`); a tap says for 2 s
   beside it what it did ("Screen stays on", "Screen sleeps as usual"). iOS heeds it only while the app is on the
@@ -89,9 +90,10 @@ now and Android later. It is the project owner's first App Store app.
   (84 pt) and, beside it, its name on one line (made smaller to fit, never wrapped: about 19 pt on a 375-pt
   iPhone), "Repair data for classic computers" and how many computers and boards the list holds
   (`HardwareListViewModel.Counts`), **fixed at the top** - loading, a notice and the pull's spinner show under it;
-  then the hardware under a "Computers" heading, in a card, each row ending in ›, and **Settings as a section of
-  its own**, one row like a computer's (owner requests, 2026-12-15, after a gear in a bar, on the name's line and
-  on its own line were tried: no gear). A hardware's boards are listed the same way, under "Boards" - the card is
+  then the hardware under a "Computers" heading, in a card, each row ending in ›, and **"More" as a section of its
+  own: Settings, "Send feedback" and About**, rows like a computer's without text under them (owner requests,
+  2026-12-15, after a gear in a bar, on the name's line and on its own line were tried: no gear; then About and the
+  feedback moved here from Settings, under a heading for all three). A hardware's boards are listed the same way, under "Boards" - the card is
   `Border.listCard` in `Themes/Styles.axaml`. The page keeps below the status bar by Avalonia's safe area, and
   moves the card right of an iPad's window controls itself.
 - A control in a page's `NavigationPage.TopCommandBar` ("Clear") sits in the navigation bar, outside the

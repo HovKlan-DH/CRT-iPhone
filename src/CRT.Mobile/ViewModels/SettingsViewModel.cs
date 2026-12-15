@@ -9,21 +9,20 @@ namespace CRT.Mobile.ViewModels;
 // THE SETTINGS PAGE (owner request, 2026-12-11: "an "About" somewhere and a "Settings", so the
 // user can decide if he wants e.g. the sound when clicking something"), opened from its row
 // on the first page: the theme, a click and a vibration on every tap, whether data updates wait
-// for Wi-Fi, how much data the phone holds and a way to delete it all, whether usage statistics
-// are sent, and the way to About and to sending feedback. Each choice is saved, and takes effect, the moment it is made.
+// for Wi-Fi, how much data the phone holds and a way to delete it all, and whether usage
+// statistics are sent. Each choice is saved, and takes effect, the moment it is made. About and
+// the feedback are rows of the first page beside it (owner request, 2026-12-15).
 // ###########################################################################################
 public sealed partial class SettingsViewModel : PageViewModel
 {
     private readonly INavigator navigator;
     private readonly PhoneSettings settings;
-    private readonly FeedbackSender feedback;
     private readonly DataClient data;
 
-    public SettingsViewModel(INavigator navigator, PhoneSettings settings, FeedbackSender feedback, DataClient data)
+    public SettingsViewModel(INavigator navigator, PhoneSettings settings, DataClient data)
     {
         this.navigator = navigator;
         this.settings = settings;
-        this.feedback = feedback;
         this.data = data;
         this.Themes = AppTheme.All.Select(theme => new Choice(theme, this.ChooseTheme)).ToList();
         this.FunFacts = new LinkItem("Fun facts", "https://classic-repair-toolbox.dk/funfacts/", navigator);
@@ -152,13 +151,4 @@ public sealed partial class SettingsViewModel : PageViewModel
         foreach (Choice choice in this.Themes)
             choice.IsChosen = string.Equals(choice.Name, this.settings.Theme, StringComparison.Ordinal);
     }
-
-    // Both pages further in, as an iPhone's own Settings > General > About - feedback too (owner
-    // request, 2026-12-14: "identical to the About, so it has that same header"; it was a sheet
-    // sliding up over Settings, as the phone writes a mail).
-    [RelayCommand]
-    private Task OpenAbout() => this.navigator.OpenAsync(new AboutViewModel(this.navigator));
-
-    [RelayCommand]
-    private Task OpenFeedback() => this.navigator.OpenAsync(new FeedbackViewModel(this.feedback, this.settings));
 }

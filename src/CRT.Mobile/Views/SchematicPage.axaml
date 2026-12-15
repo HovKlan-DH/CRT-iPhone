@@ -100,13 +100,14 @@
         </StackPanel>
 
         <!-- "KEEP SCREEN ON" (owner request, 2026-12-15: "always-visible", "fast and easy to toggle"):
-             in a bottom corner of the picture - the one place on the page that is always there
-             (sideways the navigation bar goes), under a thumb, and clear of what is over the
-             picture's top. Upright the bottom right; sideways the bottom left (owner request,
-             2026-12-15), the note then on its other side (SchematicPage.PlaceOverPicture). A tap
-             says for a moment beside it what it did (SchematicViewModel.ScreenNote). The place
-             between it and the note takes no taps: they go to the picture. -->
-        <Grid x:Name="ScreenCorner" Grid.Row="1" Margin="8" ColumnDefinitions="Auto,Auto,Auto"
+             in a right corner of the picture - the one place on the page that is always there
+             (sideways the navigation bar goes). Upright the bottom right, under a thumb and clear
+             of what is over the picture's top; sideways the top right (owner requests, 2026-12-15 -
+             first the bottom left), what is over the top then stopping short of it
+             (SchematicPage.PlaceOverPicture). A tap says for a moment on its left what it did
+             (SchematicViewModel.ScreenNote). The place between it and the note takes no taps: they
+             go to the picture. -->
+        <Grid x:Name="ScreenCorner" Grid.Row="1" Margin="8" ColumnDefinitions="Auto,Auto"
               HorizontalAlignment="Right" VerticalAlignment="Bottom">
             <Border x:Name="ScreenNote" Classes="overPicture" VerticalAlignment="Center" Margin="0,0,8,0"
                     IsVisible="{Binding ScreenNote, Converter={x:Static ObjectConverters.IsNotNull}}">

@@ -193,9 +193,9 @@ public sealed class MainViewTests : IDisposable
         });
     }
 
-    // "Send feedback" in Settings opens its page as "About" opens About (owner request,
-    // 2026-12-14 - it was a sheet sliding up over the app): under the same bar, its title in it and
-    // the back arrow, which goes back to Settings.
+    // "Send feedback" on the first page opens its page as "About" opens About (owner requests,
+    // 2026-12-14 - it was a sheet sliding up over the app - and 2026-12-15, the row moved there
+    // from Settings): under the same bar, its title in it and the back arrow, which goes back.
     [Fact]
     public void Send_feedback_opens_its_page_under_the_bar_as_About_does_and_back_leads_out()
     {
@@ -205,21 +205,22 @@ public sealed class MainViewTests : IDisposable
 
             try
             {
-                SettingsPage settings = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
+                Page first = main.CurrentPage!;
                 var touch = new Touch(window);
+                Button row = main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FeedbackRow");
 
-                MainViewTests.ScrollTo(settings.FindControl<Button>("FeedbackRow")!);
-                touch.Tap(settings.FindControl<Button>("FeedbackRow")!);
+                MainViewTests.ScrollTo(row);
+                touch.Tap(row);
 
                 FeedbackPage feedback = Assert.IsType<FeedbackPage>(main.CurrentPage);
-                Assert.Equal(3, main.NavigationStack.Count);
+                Assert.Equal(2, main.NavigationStack.Count);
                 Assert.Contains(main.GetVisualDescendants().OfType<TextBlock>(), title => (title.Text ?? title.Inlines?.Text) == "Feedback" && title.IsEffectivelyVisible && !feedback.IsVisualAncestorOf(title));
 
                 Button back = main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_BackButton");
                 Assert.True(back.IsEffectivelyVisible);
                 touch.Tap(back);
 
-                Assert.Same(settings, main.CurrentPage);
+                Assert.Same(first, main.CurrentPage);
             }
             finally
             {
@@ -244,7 +245,7 @@ public sealed class MainViewTests : IDisposable
 
             try
             {
-                SettingsPage settings = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
+                MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, this.server.ClientCachingIn(this.cache.Path)));
                 Button back = main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_BackButton");
                 double edge = back.TranslatePoint(default, window)!.Value.X;
 
@@ -265,8 +266,12 @@ public sealed class MainViewTests : IDisposable
 
                 Assert.Equal(edge + 70, back.TranslatePoint(default, window)!.Value.X, precision: 3);
 
-                MainViewTests.ScrollTo(settings.FindControl<Button>("FeedbackRow")!);
-                new Touch(window).Tap(settings.FindControl<Button>("FeedbackRow")!);
+                // The feedback, from the first page.
+                _ = main.PopAsync();
+                Dispatcher.UIThread.RunJobs();
+                Button feedback = main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "FeedbackRow");
+                MainViewTests.ScrollTo(feedback);
+                new Touch(window).Tap(feedback);
 
                 Assert.IsType<FeedbackPage>(main.CurrentPage);
                 Assert.Equal(edge + 70, back.TranslatePoint(default, window)!.Value.X, precision: 3);
@@ -288,7 +293,7 @@ public sealed class MainViewTests : IDisposable
 
             try
             {
-                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, this.server.ClientCachingIn(this.cache.Path)));
 
                 new Touch(window).Tap(MainViewTests.ThemeButton(page, "Dark"));
                 Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
@@ -363,7 +368,7 @@ public sealed class MainViewTests : IDisposable
                 var list = (HardwareListViewModel)main.CurrentPage!.DataContext!;
                 MainViewTests.WaitFor(() => list.Hardware.Count == 2);
                 Assert.NotEmpty(this.cache.AllFiles());
-                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, this.server.ClientCachingIn(this.cache.Path)));
                 TextBlock saved = page.FindControl<TextBlock>("SavedDataText")!;
                 Button row = page.FindControl<Button>("DeleteDataRow")!;
                 MainViewTests.WaitFor(() => saved.Text is not null);
@@ -416,7 +421,7 @@ public sealed class MainViewTests : IDisposable
                 var list = (HardwareListViewModel)main.CurrentPage!.DataContext!;
                 MainViewTests.WaitFor(() => list.Hardware.Count == 2);
                 int files = this.cache.AllFiles().Length;
-                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, this.server.ClientCachingIn(this.cache.Path)));
                 Button row = page.FindControl<Button>("DeleteDataRow")!;
                 MainViewTests.WaitFor(() => row.IsEffectivelyEnabled);
                 var touch = new Touch(window);
@@ -462,7 +467,7 @@ public sealed class MainViewTests : IDisposable
             try
             {
                 Assert.True(usage.HasWaiting);
-                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, this.server.ClientCachingIn(this.cache.Path)));
                 ToggleSwitch usageSwitch = page.FindControl<ToggleSwitch>("UsageSwitch")!;
                 Assert.True(usageSwitch.IsChecked);
 
@@ -489,7 +494,7 @@ public sealed class MainViewTests : IDisposable
 
             try
             {
-                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, this.server.ClientCachingIn(this.cache.Path)));
                 ToggleSwitch vibration = page.FindControl<ToggleSwitch>("VibrationSwitch")!;
                 ToggleSwitch sound = page.FindControl<ToggleSwitch>("SoundSwitch")!;
 

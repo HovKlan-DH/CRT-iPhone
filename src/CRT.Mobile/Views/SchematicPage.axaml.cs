@@ -85,19 +85,19 @@ public partial class SchematicPage : ContentPage
     // on an iPad, clear of its window controls, which the navigation bar's row otherwise moves past
     // (WindowControls, MainView). The window controls are at the top left only, so the "Keep screen
     // on" corner keeps clear of the home indicator and the screen's corners alone: at the bottom
-    // right upright, and at the bottom left sideways (owner request, 2026-12-15), its note then on
-    // its right.
+    // right upright, and at the top right sideways (owner request, 2026-12-15 - it was the bottom
+    // left), its note on its left both ways. Sideways, the traces' note and the traced bar over the
+    // picture's top stop short of it, or the bar's Clear would be under it.
     private void PlaceOverPicture()
     {
         bool edgeToEdge = !this.AutomaticallyApplySafeAreaPadding;
         Thickness safe = edgeToEdge ? this.SafeAreaPadding : default;
         double controls = edgeToEdge ? WindowControls.Width?.Invoke() ?? 0 : 0;
+        double corner = edgeToEdge ? this.KeepScreenOnButton.Width + 8 : 0;
         this.Status.Margin = new Thickness(safe.Left + controls, safe.Top, safe.Right, 0);
-        this.OverPicture.Margin = new Thickness(8 + safe.Left + controls, 8 + safe.Top, 8 + safe.Right, 8);
-        this.ScreenCorner.Margin = new Thickness(8 + safe.Left, 8, 8 + safe.Right, 8 + safe.Bottom);
-        this.ScreenCorner.HorizontalAlignment = edgeToEdge ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-        Grid.SetColumn(this.ScreenNote, edgeToEdge ? 2 : 0);
-        this.ScreenNote.Margin = edgeToEdge ? new Thickness(8, 0, 0, 0) : new Thickness(0, 0, 8, 0);
+        this.OverPicture.Margin = new Thickness(8 + safe.Left + controls, 8 + safe.Top, 8 + safe.Right + corner, 8);
+        this.ScreenCorner.Margin = new Thickness(8 + safe.Left, 8 + safe.Top, 8 + safe.Right, 8 + safe.Bottom);
+        this.ScreenCorner.VerticalAlignment = edgeToEdge ? VerticalAlignment.Top : VerticalAlignment.Bottom;
     }
 
     private void SizeSheet()

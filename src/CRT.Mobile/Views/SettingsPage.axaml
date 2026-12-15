@@ -101,23 +101,6 @@
             </Grid>
             <TextBlock x:Name="UsageText" Classes="rowDetail tappable" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
                        Background="Transparent"><Run Text="The data is anonymous and cannot be traced back to you. It is used for the " /><Run x:Name="FunFactsLink" Text="Fun facts" Foreground="{DynamicResource Link_Fg}" TextDecorations="Underline" /><Run Text=" web page, which shows how much CRT is used and in which countries, and to show the maintainers of each board how much it is used. Seeing this is a big motivation for me to keep working on CRT, so if you can, then I would appreciate it if you would leave it turned on 🙏" /></TextBlock>
-
-            <!-- Both rows open a page further in, so both end in ›, alike (owner decisions,
-                 2026-12-12: "Make Feedback same as About", and 2026-12-14, the feedback a page
-                 under the same bar as About - it was a sheet sliding up over this page). -->
-            <TextBlock Classes="heading" Text="Classic Repair Toolbox" />
-            <Button Classes="row compact" Command="{Binding OpenAboutCommand}">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="About" />
-                    <TextBlock Grid.Column="1" Text="›" FontSize="18" Opacity="0.5" VerticalAlignment="Center" />
-                </Grid>
-            </Button>
-            <Button x:Name="FeedbackRow" Classes="row compact" Command="{Binding OpenFeedbackCommand}">
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Send feedback" />
-                    <TextBlock Grid.Column="1" Text="›" FontSize="18" Opacity="0.5" VerticalAlignment="Center" />
-                </Grid>
-            </Button>
         </StackPanel>
     </ScrollViewer>
 </ContentPage>
