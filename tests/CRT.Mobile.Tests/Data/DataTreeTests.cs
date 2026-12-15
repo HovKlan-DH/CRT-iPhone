@@ -21,6 +21,13 @@ public sealed class DataTreeTests
     [InlineData("archive.tar-gz", "")]
     [InlineData("name.abcdefghijklmnopq", "")]
     [InlineData("name.abcdefghijklmnop", ".abcdefghijklmnop")]
+    // Each end of each range, and the shortest extension: one character after the dot.
+    [InlineData("name.a", ".a")]
+    [InlineData("name.z", ".z")]
+    [InlineData("name.0", ".0")]
+    [InlineData("name.9", ".9")]
+    [InlineData("name._", "._")]
+    [InlineData("name.", "")]
     public void An_extension_that_is_not_plain_letters_digits_and_underscore_is_left_off(string name, string expected)
     {
         Assert.Equal(expected, DataTree.StoredExtension(name));
@@ -32,7 +39,9 @@ public sealed class DataTreeTests
     [InlineData("829d")]
     public void Anything_but_a_lower_case_checksum_is_refused_as_a_stored_file(string sha256)
     {
-        Assert.Throws<InvalidDataException>(() => DataTree.StoredFilePath(sha256, "x.png"));
+        InvalidDataException refused = Assert.Throws<InvalidDataException>(() => DataTree.StoredFilePath(sha256, "x.png"));
+
+        Assert.Equal($"[{sha256}] is not a lower-case SHA-256.", refused.Message);
     }
 
     [Fact]

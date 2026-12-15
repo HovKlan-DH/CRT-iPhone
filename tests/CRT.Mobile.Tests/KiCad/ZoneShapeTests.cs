@@ -59,6 +59,19 @@ public sealed class ZoneShapeTests
             Assert.Equal(ZoneShapeTests.SegmentTouches(start, end, radius, ZoneShapeTests.Pour), shape.Touches(start, end, radius));
             Assert.Equal(ZoneShapeTests.ArcTouches(start, mid, end, radius, ZoneShapeTests.Pour), shape.Touches(start, mid, end, radius));
         }
+
+        // Long and wide ones too, up to 40 mm and 0.65 mm: how many points along them are tested
+        // depends on both.
+        for (int i = 0; i < 3000; i++)
+        {
+            Point start = Any();
+            Point end = new(start.X + ((random.NextDouble() - 0.5) * 40), start.Y + ((random.NextDouble() - 0.5) * 40));
+            Point mid = new(((start.X + end.X) / 2) + ((random.NextDouble() - 0.5) * 10), ((start.Y + end.Y) / 2) + ((random.NextDouble() - 0.5) * 10));
+            double radius = 0.05 + (random.NextDouble() * 0.6);
+
+            Assert.Equal(ZoneShapeTests.SegmentTouches(start, end, radius, ZoneShapeTests.Pour), shape.Touches(start, end, radius));
+            Assert.Equal(ZoneShapeTests.ArcTouches(start, mid, end, radius, ZoneShapeTests.Pour), shape.Touches(start, mid, end, radius));
+        }
     }
 
     [Fact]
@@ -71,6 +84,17 @@ public sealed class ZoneShapeTests
         Assert.True(shape.IsInOrNear(new Point(10, 8), 2.1));
         Assert.False(new ZoneShape([]).IsInOrNear(new Point(0, 0), 100));
         Assert.False(new ZoneShape([[new(1, 1)]]).Touches(new Point(0, 0), new Point(2, 2), 1));
+        Assert.False(new ZoneShape([]).Touches(new Point(0, 0), new Point(1, 1), new Point(2, 0), 100));
+    }
+
+    // Three points are the least a pour can be in.
+    [Fact]
+    public void A_triangle_has_an_inside()
+    {
+        var triangle = new ZoneShape([[new(0, 0), new(10, 0), new(0, 10)]]);
+
+        Assert.True(triangle.IsInOrNear(new Point(2, 2), 0));
+        Assert.False(triangle.IsInOrNear(new Point(8, 8), 0));
     }
 
     private static List<Point> Circle(Point center, double radius, int points) =>

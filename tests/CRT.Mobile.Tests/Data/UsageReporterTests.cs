@@ -216,6 +216,8 @@ public sealed class UsageReporterTests : IDisposable
     [Theory]
     [InlineData(200, true)]
     [InlineData(204, true)]
+    [InlineData(299, true)]
+    [InlineData(300, false)]
     [InlineData(400, true)]
     [InlineData(413, true)]
     [InlineData(415, true)]
@@ -371,6 +373,100 @@ public sealed class UsageReporterTests : IDisposable
 
         Assert.False(File.Exists(this.Outbox));
         Assert.False(usage.HasWaiting);
+    }
+
+    // One send at a time: a second, asked for while one is under way, sends nothing - the report
+    // being sent would otherwise go twice.
+    [Fact]
+    public async Task A_send_asked_for_while_one_is_under_way_sends_nothing_more()
+    {
+        UsageReporter usage = this.server.Reporter(this.settings, this.Outbox);
+        await this.CountAsync(usage, UsageReporterTests.Board);
+
+        this.server.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task first = usage.SendWaitingAsync();
+        await Waits.Until(() => this.server.Posts.Count == 1);
+
+        Task second = usage.SendWaitingAsync();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Single(this.server.Posts);
+
+        this.server.Gate.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Single(this.server.Posts);
+        Assert.False(usage.HasWaiting);
+    }
+
+    // A long backlog goes ten reports of 200 at a time (UsageReporter.MaxReportsPerSend); what is
+    // left waits for the next send, and the file keeps no report the server has answered.
+    [Fact]
+    public async Task One_send_goes_at_most_ten_reports_and_the_file_keeps_none_answered()
+    {
+        var outbox = new BoardViewOutbox();
+
+        for (int i = 0; i <= 10 * UsageContract.MaxViewsPerReport; i++)
+            outbox.Add(new BoardView { BoardId = $"board {i}", ViewedUtc = this.server.Now });
+
+        File.WriteAllText(this.Outbox, outbox.ToJson());
+        UsageReporter usage = this.server.Reporter(this.settings, this.Outbox);
+
+        await usage.SendWaitingAsync();
+
+        Assert.Equal(10, this.server.Posts.Count);
+        BoardViewOutbox left = BoardViewOutbox.FromJson(File.ReadAllText(this.Outbox));
+        Assert.Null(left.Sending);
+        Assert.Equal(["board 2000"], left.Waiting.Select(view => view.BoardId));
+    }
+
+    // Once a send is done, the next view counted goes a minute later too.
+    [Fact]
+    public async Task A_view_counted_after_a_send_goes_a_minute_later_too()
+    {
+        UsageReporter usage = this.server.Reporter(this.settings, this.Outbox);
+        await this.CountAsync(usage, "Commodore/C64/250407");
+        this.server.Waits.Pass(UsageReporter.SendDelay);
+        await Waits.Until(() => this.server.Posts.Count == 1 && !usage.HasWaiting);
+
+        await this.CountAsync(usage, "Commodore/C64/250425");
+        await Waits.Until(() => this.server.Waits.Pending(UsageReporter.SendDelay) == 1);
+        this.server.Waits.Pass(UsageReporter.SendDelay);
+
+        await Waits.Until(() => this.server.Posts.Count == 2);
+        Assert.Contains("250425", this.server.Posts[1].Body, StringComparison.Ordinal);
+    }
+
+    // On a phone where the folder for it is not made yet, the first view counted makes it.
+    [Fact]
+    public async Task The_first_view_counted_makes_the_folder_its_file_goes_in()
+    {
+        string outbox = Path.Combine(this.folder.Path, "not made yet", "board-views.json");
+        UsageReporter usage = this.server.Reporter(this.settings, outbox);
+
+        usage.BoardOnScreen(UsageReporterTests.Board, CancellationToken.None);
+        this.server.Waits.Pass(UsageContract.MinimumTimeOnScreen);
+
+        await Waits.Until(() => File.Exists(outbox));
+    }
+
+    [Fact]
+    public void A_board_with_no_id_counts_nothing()
+    {
+        UsageReporter usage = this.server.Reporter(this.settings, this.Outbox);
+
+        usage.BoardOnScreen("  ", CancellationToken.None);
+
+        Assert.Equal(0, this.server.Waits.Pending(UsageContract.MinimumTimeOnScreen));
+    }
+
+    // The machine the app runs on, in the desktop's words for its processor.
+    [Fact]
+    public void This_machine_is_described_in_the_desktops_words()
+    {
+        UsageMachine machine = UsageMachine.Of("1.0.0");
+
+        Assert.Contains(machine.Cpu, new[] { "64-bit", "32-bit", "ARM 64-bit", "ARM 32-bit" });
+        Assert.Equal("CRT phone preview 1.0.0", machine.Version);
     }
 
     // iOS keeps an app suspended for days: one left running checks in again once the day changed,
@@ -555,11 +651,56 @@ public sealed class UsageReporterTests : IDisposable
         Assert.Equal("board 3", outbox.Waiting[0].BoardId);
     }
 
+    // As the desktop's BoardViewRules: exactly 30 days old, or a day ahead of the clock, still
+    // counts - a moment more does not.
+    [Fact]
+    public void A_view_counts_until_30_days_old_and_from_up_to_a_day_ahead()
+    {
+        DateTimeOffset now = this.server.Now;
+
+        Assert.True(UsageContract.IsCountable(now - UsageContract.MaxAge, now));
+        Assert.False(UsageContract.IsCountable(now - UsageContract.MaxAge - TimeSpan.FromTicks(1), now));
+        Assert.True(UsageContract.IsCountable(now + UsageContract.MaxAhead, now));
+        Assert.False(UsageContract.IsCountable(now + UsageContract.MaxAhead + TimeSpan.FromTicks(1), now));
+    }
+
+    // A report still being sent goes again, whole and unchanged, while any of its views counts.
+    [Fact]
+    public void A_report_part_of_which_has_grown_too_old_is_still_sent_again_whole()
+    {
+        DateTimeOffset now = this.server.Now;
+        var outbox = new BoardViewOutbox();
+        outbox.Add(new BoardView { BoardId = "older", ViewedUtc = now - TimeSpan.FromDays(29) });
+        outbox.Add(new BoardView { BoardId = "newer", ViewedUtc = now });
+        BoardViewReport report = outbox.NextReport(now, UsageServer.Machine)!;
+
+        Assert.Same(report, outbox.NextReport(now + TimeSpan.FromDays(2), UsageServer.Machine));
+        Assert.Equal(["older", "newer"], report.Views!.Select(view => view.BoardId));
+    }
+
+    // Read back from its file, a report being sent goes again only as it went: one with no batch
+    // id, or with a view that is not one, is let go.
+    [Fact]
+    public void A_report_being_sent_is_read_back_from_its_file_only_whole()
+    {
+        DateTimeOffset now = this.server.Now;
+
+        BoardViewReport? ReadBack(string batchId, params string?[] boards) => BoardViewOutbox.FromJson(new BoardViewOutbox
+        {
+            Sending = new BoardViewReport { BatchId = batchId, Views = boards.Select(board => new BoardView { BoardId = board, ViewedUtc = now }).ToList() },
+        }.ToJson()).Sending;
+
+        Assert.Equal(["a", "b"], ReadBack("abc", "a", "b")!.Views!.Select(view => view.BoardId));
+        Assert.Null(ReadBack("", "a", "b"));
+        Assert.Null(ReadBack("abc", "a", " "));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("not json")]
     [InlineData("{\"waiting\":null,\"sending\":{\"batchId\":\"\",\"views\":null}}")]
     [InlineData("{\"waiting\":[{\"boardId\":null},{}]}")]
+    [InlineData("{\"sending\":{\"views\":[{\"boardId\":\"Commodore/C64/250407\",\"viewedUtc\":\"2026-12-11T12:00:00+00:00\"}]}}")]
     public void An_outbox_file_that_will_not_read_is_an_empty_outbox(string content)
     {
         Assert.False(BoardViewOutbox.FromJson(content).HasAnything);

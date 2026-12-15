@@ -7,10 +7,10 @@ namespace CRT.Mobile.ViewModels;
 
 // ###########################################################################################
 // THE SETTINGS PAGE (owner request, 2026-12-11: "an "About" somewhere and a "Settings", so the
-// user can decide if he wants e.g. the sound when clicking something"), opened from the gear
-// on the first page: the theme, a click and a vibration on every tap, how much data the phone
-// holds and whether its updates wait for Wi-Fi, whether usage statistics are sent, and the way
-// to About and to sending feedback. Each choice is saved, and takes effect, the moment it is made.
+// user can decide if he wants e.g. the sound when clicking something"), opened from its row
+// on the first page: the theme, a click and a vibration on every tap, whether data updates wait
+// for Wi-Fi, how much data the phone holds and a way to delete it all, whether usage statistics
+// are sent, and the way to About and to sending feedback. Each choice is saved, and takes effect, the moment it is made.
 // ###########################################################################################
 public sealed partial class SettingsViewModel : PageViewModel
 {
@@ -26,6 +26,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         this.feedback = feedback;
         this.data = data;
         this.Themes = AppTheme.All.Select(theme => new Choice(theme, this.ChooseTheme)).ToList();
+        this.FunFacts = new LinkItem("Fun facts", "https://classic-repair-toolbox.dk/funfacts/", navigator);
         this.MarkChosenTheme();
     }
 
@@ -56,7 +57,12 @@ public sealed partial class SettingsViewModel : PageViewModel
     // How much of the data the phone holds ("145.3 MB", FileSizeWording) - null until counted, as
     // the page opens (owner request, 2026-12-13: "show the data amount somewhere in Settings").
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DeleteDataCommand))]
     public partial string? SavedData { get; private set; }
+
+    private long savedBytes;
+
+    internal const string Deleting = "Deleting…";
 
     // On mobile data, boards already on the phone are shown as saved (DataClient.UpdatesWait).
     public bool UpdatesOnWifiOnly
@@ -68,6 +74,10 @@ public sealed partial class SettingsViewModel : PageViewModel
                 this.Keep();
         }
     }
+
+    // The page the statistics make, which the text under the switch names - a link in that text,
+    // as in the desktop's (its AppConfig.FunFactsPageUrl; SettingsPage.axaml.cs).
+    public LinkItem FunFacts { get; }
 
     // Usage statistics (UsageReporter) - on at first; turned off, what still waits to be sent is
     // deleted (MainView.ApplySettings).
@@ -89,8 +99,36 @@ public sealed partial class SettingsViewModel : PageViewModel
         return Task.CompletedTask;
     }
 
-    internal async Task CountSavedDataAsync() =>
-        this.SavedData = FileSizeWording.Format(await Task.Run(this.data.SavedBytes));
+    internal async Task CountSavedDataAsync()
+    {
+        this.savedBytes = await Task.Run(this.data.SavedBytes);
+        this.SavedData = FileSizeWording.Format(this.savedBytes);
+    }
+
+    // "Delete downloaded data" (owner requests, 2026-12-14: "a possibility to clear all downloaded
+    // data", asking first "as a popup") - as an iPhone asks before deleting what cannot be had back
+    // without a connection. Nothing to delete until counted, nor with nothing on the phone; and
+    // not again while asking or deleting. Counted again after, so the row says what is left -
+    // nothing, unless a download still running has landed since.
+    [RelayCommand(CanExecute = nameof(HasSavedData))]
+    private async Task DeleteData()
+    {
+        bool yes = await this.navigator.ConfirmAsync(
+            "Delete downloaded data?",
+            $"This deletes {this.SavedData} from the phone. What you open next downloads again.",
+            "Delete");
+
+        if (!yes)
+            return;
+
+        // Said where the size is while it runs (code review, 2026-12-15): with the old size still
+        // there, nothing showed that the deleting had begun, or when it was done.
+        this.SavedData = SettingsViewModel.Deleting;
+        await this.data.DeleteAllAsync();
+        await this.CountSavedDataAsync();
+    }
+
+    private bool HasSavedData() => this.savedBytes > 0;
 
     private void ChooseTheme(string theme)
     {
@@ -115,12 +153,12 @@ public sealed partial class SettingsViewModel : PageViewModel
             choice.IsChosen = string.Equals(choice.Name, this.settings.Theme, StringComparison.Ordinal);
     }
 
-    // About is a page further in, as an iPhone's own Settings > General > About; feedback is a
-    // task of its own, so a sheet over it, as the phone writes a mail (owner question,
-    // 2026-12-11: "a popup/modal? I am not sure here, what is normal for an iPhone app").
+    // Both pages further in, as an iPhone's own Settings > General > About - feedback too (owner
+    // request, 2026-12-14: "identical to the About, so it has that same header"; it was a sheet
+    // sliding up over Settings, as the phone writes a mail).
     [RelayCommand]
     private Task OpenAbout() => this.navigator.OpenAsync(new AboutViewModel(this.navigator));
 
     [RelayCommand]
-    private Task OpenFeedback() => this.navigator.OpenSheetAsync(new FeedbackViewModel(this.navigator, this.feedback, this.settings));
+    private Task OpenFeedback() => this.navigator.OpenAsync(new FeedbackViewModel(this.feedback, this.settings));
 }

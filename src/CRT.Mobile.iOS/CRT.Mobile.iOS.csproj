@@ -31,10 +31,10 @@
     <ApplicationVersion>1</ApplicationVersion>
 
     <!--
-    The home-screen icon: AppIcon.icon, an Icon Composer icon - the desktop CRT's monitor as one
-    layer (tools/app-icon/make-icon.swift) and what goes behind it (icon.json) - which iOS 26 and
-    later draw in every home-screen style, clear and tinted too, and the build flattens for older
-    iOS versions. Without an icon the phone showed iOS's blank one.
+    The home-screen icon: AppIcon.icon, an Icon Composer icon - the desktop CRT's
+    Assets/CRT-icons/CRT-AppStore.png as its one layer (icon.json) - which iOS 26 and later draw in
+    every home-screen style, and the build flattens for older iOS versions. Without an icon the
+    phone showed iOS's blank one.
     -->
     <AppIcon>AppIcon</AppIcon>
   </PropertyGroup>

@@ -9,11 +9,22 @@ namespace CRT.Mobile.Logic;
 // is in the viewport. The picture can be zoomed out until it fits whole, and in to MostZoom;
 // it never leaves a gap at an edge it could cover, and a side narrower than the viewport is
 // centred.
+//
+// Fitted, a picture is shown whole - or, with FillsWidth (the schematic turned sideways; owner
+// report, 2026-12-13: "in landscape mode it does not utilize the full width"), across the whole
+// width, the middle of its height in view, unless that leaves less than two thirds of its height
+// in view: a board 1.8 times as wide as high on a screen 2.2 times as wide showed a fifth of the
+// screen blank. Zoomed out further, it is still shown whole.
 // ###########################################################################################
 internal sealed class ZoomView
 {
     // The closest a picture is zoomed: 1.5 screen points per picture pixel.
     public const double MostZoom = 1.5;
+
+    // How much of its height a picture filling the width keeps in view, at the least.
+    private const double LeastHeightInView = 2.0 / 3;
+
+    private bool fillsWidth;
 
     public Size Image { get; private set; }
 
@@ -23,10 +34,40 @@ internal sealed class ZoomView
 
     public Vector Offset { get; private set; }
 
-    public double FitScale =>
-        this.Image.Width <= 0 || this.Image.Height <= 0 || this.Viewport.Width <= 0 || this.Viewport.Height <= 0
-            ? 1
-            : Math.Min(this.Viewport.Width / this.Image.Width, this.Viewport.Height / this.Image.Height);
+    // A fitted picture stays fitted, to the new rule.
+    public bool FillsWidth
+    {
+        get => this.fillsWidth;
+        set
+        {
+            bool fitted = this.IsFitted;
+            this.fillsWidth = value;
+
+            if (fitted)
+                this.Fit();
+            else
+                this.Scale = Math.Clamp(this.Scale, this.WholeScale, this.MaxScale);
+
+            this.KeepInView();
+        }
+    }
+
+    // The picture whole in view: the furthest it zooms out.
+    public double WholeScale =>
+        this.HasSizes ? Math.Min(this.Viewport.Width / this.Image.Width, this.Viewport.Height / this.Image.Height) : 1;
+
+    // Fitted: whole, or across the width.
+    public double FitScale
+    {
+        get
+        {
+            if (!this.fillsWidth || !this.HasSizes)
+                return this.WholeScale;
+
+            double across = this.Viewport.Width / this.Image.Width;
+            return this.Viewport.Height >= this.Image.Height * across * ZoomView.LeastHeightInView ? Math.Max(across, this.WholeScale) : this.WholeScale;
+        }
+    }
 
     public double MaxScale => Math.Max(this.FitScale, ZoomView.MostZoom);
 
@@ -41,28 +82,31 @@ internal sealed class ZoomView
         this.Fit();
     }
 
-    // A new viewport (the phone turned): a fitted picture stays fitted; otherwise the zoom stays
-    // and so does the picture point in the middle of the screen.
+    // A new viewport (the phone turned, the status row over the picture come or gone): a fitted
+    // picture stays fitted and one pinched out to whole stays whole, at the new size; any other
+    // keeps its zoom - one pinched part of the way out from filling the width too. Either way the
+    // picture point in the middle of the screen stays there, as far as the picture's edges let
+    // it: a picture filling the width, moved up to its top rows, is not put back in the middle
+    // of its height.
     public void SetViewport(Size viewport)
     {
-        if (this.IsFitted)
-        {
-            this.Viewport = viewport;
-            this.Fit();
-            return;
-        }
-
+        bool fitted = this.IsAt(this.FitScale);
+        bool whole = this.IsAt(this.WholeScale);
         Point middle = this.ToImage(new Point(this.Viewport.Width / 2, this.Viewport.Height / 2));
 
         this.Viewport = viewport;
-        this.Scale = Math.Clamp(this.Scale, this.FitScale, this.MaxScale);
+        this.Scale = fitted ? this.FitScale : whole ? this.WholeScale : Math.Clamp(this.Scale, this.WholeScale, this.MaxScale);
         this.Offset = new Vector((viewport.Width / 2) - (middle.X * this.Scale), (viewport.Height / 2) - (middle.Y * this.Scale));
         this.KeepInView();
     }
 
+    // Fitted, in the middle - of the height, for a picture filling the width.
     public void Fit()
     {
         this.Scale = this.FitScale;
+        this.Offset = new Vector(
+            (this.Viewport.Width - (this.Image.Width * this.Scale)) / 2,
+            (this.Viewport.Height - (this.Image.Height * this.Scale)) / 2);
         this.KeepInView();
     }
 
@@ -72,7 +116,7 @@ internal sealed class ZoomView
     {
         Point imagePoint = this.ToImage(viewPoint);
 
-        this.Scale = Math.Clamp(this.Scale * factor, this.FitScale, this.MaxScale);
+        this.Scale = Math.Clamp(this.Scale * factor, this.WholeScale, this.MaxScale);
         this.Offset = new Vector(viewPoint.X - (imagePoint.X * this.Scale), viewPoint.Y - (imagePoint.Y * this.Scale));
         this.KeepInView();
     }
@@ -97,6 +141,10 @@ internal sealed class ZoomView
 
     public Point ToImage(Point viewPoint) =>
         new((viewPoint.X - this.Offset.X) / this.Scale, (viewPoint.Y - this.Offset.Y) / this.Scale);
+
+    private bool HasSizes => this.Image.Width > 0 && this.Image.Height > 0 && this.Viewport.Width > 0 && this.Viewport.Height > 0;
+
+    private bool IsAt(double scale) => Math.Abs(this.Scale - scale) <= scale * 0.0001;
 
     private void KeepInView() => this.Offset = this.Kept(this.Offset);
 

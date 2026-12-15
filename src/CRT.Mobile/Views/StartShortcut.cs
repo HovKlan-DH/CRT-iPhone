@@ -36,12 +36,13 @@ namespace CRT.Mobile.Views;
 //   CRT_START="Commodore/C64/250407|Board layout|U7|zoom:3" dotnet run --project src/CRT.Mobile.Desktop
 //   CRT_START="Commodore/C64/250407|Bottom (replica)|net:~{RESET}|zoom:2.5@0.73,0.4" dotnet run --project src/CRT.Mobile.Desktop
 //
-// "Settings" and "About" open those pages, "Feedback" the feedback sheet over Settings, and a
+// "Settings" and "About" open those pages, "Feedback" the feedback page from Settings, and a
 // hardware's name its list of boards:
 //
 //   CRT_START="About" dotnet run --project src/CRT.Mobile.Desktop
 //   CRT_START="Commodore 64" dotnet run --project src/CRT.Mobile.Desktop
 //
+// "Settings|Delete" taps Settings' "Delete downloaded data", its popup asking first.
 // "About|Privacy" unfolds About's privacy note, scrolled into view. "About|Licences" unfolds its licences, and a
 // third part opens one's text:
 //
@@ -129,6 +130,17 @@ internal static class StartShortcut
             }
             else if (boardId == "Feedback")
                 await settings.OpenFeedbackCommand.ExecuteAsync(null);
+            else if (parts.Length > 1 && parts[1] == "Delete")
+            {
+                // Once the data is counted, which the popup names - not awaited: it waits for a tap.
+                for (int wait = 0; wait < 100 && !settings.DeleteDataCommand.CanExecute(null); wait++)
+                    await Task.Delay(100);
+
+                // Still nothing to delete after 10 s (an empty cache): no popup asking to delete
+                // nothing, as the button itself would not ask (code review, 2026-12-15).
+                if (settings.DeleteDataCommand.CanExecute(null))
+                    _ = settings.DeleteDataCommand.ExecuteAsync(null);
+            }
 
             return;
         }

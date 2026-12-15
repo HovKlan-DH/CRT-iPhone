@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using CRT.Mobile.Data;
@@ -39,18 +41,32 @@ public partial class App : Application
         // What no saved board names any more goes, once the start's own work is done (CacheCleanup).
         _ = data.CleanUpSoon();
 
+        // Back on the screen after the phone kept the app in the background: the list asked for
+        // again (MainView.ReturnedToScreenAsync). On the Mac, the preview shown again after it was
+        // hidden is the same.
+        if (this.TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime lifetime)
+        {
+            lifetime.Activated += (_, e) =>
+            {
+                if (e.Kind == ActivationKind.Background)
+                    _ = main.ReturnedToScreenAsync();
+            };
+        }
+
         switch (this.ApplicationLifetime)
         {
             // The desktop preview: a phone-sized window, for trying a change without the simulator.
             case IClassicDesktopStyleApplicationLifetime desktop:
-                desktop.MainWindow = new Window
+                var window = new Window
                 {
                     Title = "Classic Repair Toolbox - phone preview",
                     Width = 420,
                     Height = 860,
-                    Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://CRT.Mobile/Assets/CRT_icon.png"))),
+                    Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://CRT.Mobile/Assets/CRT-icon-512.png"))),
                     Content = main,
                 };
+                App.GoBackOnEscape(window, main);
+                desktop.MainWindow = window;
                 break;
 
             // iOS.
@@ -62,26 +78,54 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    // ###########################################################################################
+    // ESCAPE GOES BACK in the desktop preview (code review, 2026-12-15): a window made wider than
+    // high turns the schematic sideways, without its bar and back arrow (SchematicPage.FitTo),
+    // and the way back left there - a finger's swipe from the left edge - is one Avalonia's
+    // swipe-back takes from a touch only, never from a mouse. A question open (AlertPopup) is
+    // answered Cancel instead, as a desktop's dialog is, and in a text box (the feedback) Escape
+    // leaves nothing.
+    // ###########################################################################################
+    internal static void GoBackOnEscape(Window window, MainView main) =>
+        window.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape)
+                return;
+
+            if (OverlayLayer.GetOverlayLayer(main)?.Children.OfType<AlertPopup>().FirstOrDefault() is { } question)
+            {
+                e.Handled = true;
+                question.Cancel();
+                return;
+            }
+
+            if (e.Source is TextBox || !main.CanGoBack)
+                return;
+
+            e.Handled = true;
+            _ = main.PopAsync();
+        };
+
     private static HttpClient CreateHttpClient()
     {
-        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        HttpClient http = PlatformHttp.Handler is { } handler ? new HttpClient(handler()) : new HttpClient();
+        http.Timeout = TimeSpan.FromSeconds(60);
         http.DefaultRequestHeaders.UserAgent.ParseAdd("CRT-Mobile");
         return http;
     }
 
     // The phone's cache folder (iOS: Library/Caches; macOS: ~/Library/Caches). Everything in it
     // can be downloaded again, so the system may empty it when the phone runs out of space.
+    // Where the system names no cache folder (Linux, perhaps Android), a folder of its own inside
+    // the app's - never the app's folder itself, which "Delete downloaded data" would then empty
+    // of the settings and the board views waiting to be sent.
     private static string CacheFolder()
     {
-        string root = Environment.GetFolderPath(Environment.SpecialFolder.InternetCache);
+        string cache = Environment.GetFolderPath(Environment.SpecialFolder.InternetCache);
 
-        if (string.IsNullOrEmpty(root))
-            root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-
-        if (string.IsNullOrEmpty(root))
-            root = Path.GetTempPath();
-
-        return Path.Combine(root, "CRT-Mobile");
+        return string.IsNullOrEmpty(cache)
+            ? Path.Combine(App.AppFolder(), "Cache")
+            : Path.Combine(cache, "CRT-Mobile");
     }
 
     // Usage statistics are sent from a phone's Release build only: the desktop preview and the

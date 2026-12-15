@@ -57,6 +57,17 @@ public sealed class FeedbackSenderTests
         Assert.True(problem!.Length < 260);
     }
 
+    [Fact]
+    public async Task An_answer_of_200_characters_is_shown_whole()
+    {
+        this.server.Status = HttpStatusCode.BadGateway;
+        this.server.Answer = new string('x', 200);
+
+        string? problem = await this.server.Sender().SendAsync(string.Empty, "Hello", TestContext.Current.CancellationToken);
+
+        Assert.EndsWith(": " + new string('x', 200), problem);
+    }
+
     // The server makes the mail's subject "Feedback from CRT <version>" (CRT.Server's
     // EmailTemplates.Feedback), which the owner wants as "Feedback from CRT iPhone version 0.1.0" -
     // and it keeps 40 characters of the version.

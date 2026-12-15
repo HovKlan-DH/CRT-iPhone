@@ -48,6 +48,20 @@ public sealed class ComponentContentTests
     }
 
     [Fact]
+    public void A_reading_the_plain_pin_gives_too_says_no_pin_and_one_of_several_pins_says_each()
+    {
+        Assert.Equal(
+            "HIGH\nPulsing",
+            ComponentContent.ReadingOf([Baseline("2", "HIGH"), Baseline("2 [64K]", "Pulsing"), Baseline("2", "Pulsing")], "2"));
+        Assert.Equal(
+            "HIGH\nPulsing [64K] [256K]",
+            ComponentContent.ReadingOf([Baseline("2", "HIGH"), Baseline("2 [64K]", "Pulsing"), Baseline("2 [256K]", "pulsing"), Baseline("2 [64k]", "Pulsing")], "2"));
+
+        // A pin named, not numbered, has nothing beside a number to say.
+        Assert.Equal("HIGH\nLOW", ComponentContent.ReadingOf([Baseline("VCC", "HIGH"), Baseline("vcc", "LOW")], "VCC"));
+    }
+
+    [Fact]
     public void A_row_is_the_components_in_any_capitals_and_in_the_region_or_every_region()
     {
         Assert.True(ComponentContent.InScope(" u7 ", "", "U7", "PAL"));

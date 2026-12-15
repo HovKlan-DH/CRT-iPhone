@@ -141,6 +141,49 @@ public sealed partial class SchematicViewModel : PageViewModel
         this.settings.Save();
     }
 
+    // ###########################################################################################
+    // "KEEP SCREEN ON", the toggle over the schematic (owner request, 2026-12-15: "fast and easy to
+    // toggle ... remember its toggle state in general, working for all schematic images"): one
+    // setting for every schematic, kept in the phone's settings, which MainView puts on the phone
+    // (MainView.KeepsScreenOn). A tap says for a moment what it did, beside the toggle - its icon
+    // alone may not.
+    // ###########################################################################################
+    public bool KeepsScreenOn => this.settings.KeepScreenOn;
+
+    // What VoiceOver calls the toggle: its state too, which the screen shows only as its colour
+    // (code review, 2026-12-15).
+    public string KeepScreenOnName => this.KeepsScreenOn ? "Keep screen on: on" : "Keep screen on: off";
+
+    // What the last tap on the toggle did, while NoteShows - else null.
+    [ObservableProperty]
+    public partial string? ScreenNote { get; private set; }
+
+    // How long a note shows: 2 seconds - in a test, until the test says.
+    internal Func<Task> NoteShows { get; set; } = () => Task.Delay(TimeSpan.FromSeconds(2));
+
+    private int screenNotes;
+
+    [RelayCommand]
+    private void ToggleKeepScreenOn()
+    {
+        this.settings.KeepScreenOn = !this.settings.KeepScreenOn;
+        this.settings.Save();
+        this.navigator.ApplyKeepScreenOn();
+        this.OnPropertyChanged(nameof(SchematicViewModel.KeepsScreenOn));
+        this.OnPropertyChanged(nameof(SchematicViewModel.KeepScreenOnName));
+        this.ScreenNote = this.KeepsScreenOn ? "Screen stays on" : "Screen sleeps as usual";
+        _ = this.HideScreenNoteAsync(++this.screenNotes);
+    }
+
+    // Gone when its time is up - unless a tap since has said something else.
+    private async Task HideScreenNoteAsync(int note)
+    {
+        await this.NoteShows();
+
+        if (note == this.screenNotes)
+            this.ScreenNote = null;
+    }
+
     // Traces a net as a tap on it would - the debug start shortcut's way to it.
     public void Trace(string net) => this.traces.Toggle(NetNames.Normalize(net));
 

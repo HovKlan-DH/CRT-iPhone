@@ -20,6 +20,11 @@
             <SolidColorBrush x:Key="Button_Border">DarkGray</SolidColorBrush>
             <SolidColorBrush x:Key="Button_Pressed_Bg">#B3B3B3</SolidColorBrush>
             <SolidColorBrush x:Key="Button_Hover_Border">#8A8A8A</SolidColorBrush>
+            <SolidColorBrush x:Key="Button_Ok_Bg">#497F54</SolidColorBrush>
+            <SolidColorBrush x:Key="Button_Ok_Fg">White</SolidColorBrush>
+            <SolidColorBrush x:Key="Button_Ok_Border">#3E6E48</SolidColorBrush>
+            <SolidColorBrush x:Key="Button_Ok_Hover_Bg">#3F7049</SolidColorBrush>
+            <SolidColorBrush x:Key="Button_Ok_Pressed_Bg">#355F3D</SolidColorBrush>
             <SolidColorBrush x:Key="Text_Muted_Fg">#5A5A5A</SolidColorBrush>
             <SolidColorBrush x:Key="Text_Fail_Fg">#B53535</SolidColorBrush>
             <SolidColorBrush x:Key="Form_Bg">White</SolidColorBrush>
@@ -48,6 +53,13 @@
                  darkgrey solid border" - asked for by name, so kept over the desktop's black). -->
             <SolidColorBrush x:Key="TileBorder">#505050</SolidColorBrush>
 
+            <!-- The desktop's introduction tours' (its Main/TourOverlay): the window dimmed, the card
+                 over it - here a popup asking first (AlertPopup). -->
+            <SolidColorBrush x:Key="Tour_Dim">#96000000</SolidColorBrush>
+            <SolidColorBrush x:Key="Tour_Card_Bg">White</SolidColorBrush>
+            <SolidColorBrush x:Key="Tour_Card_Fg">Black</SolidColorBrush>
+            <SolidColorBrush x:Key="Tour_Card_Border">#3C000000</SolidColorBrush>
+
             <!-- Fluent2's own names, given the desktop's colours: the bar at the top, and every
                  button (the desktop's "Button" style). Here, in each theme, so each takes its own. -->
             <StaticResource x:Key="NavigationBarBackground" ResourceKey="Card_Bg" />
@@ -72,6 +84,11 @@
             <SolidColorBrush x:Key="Button_Border">#524842</SolidColorBrush>
             <SolidColorBrush x:Key="Button_Pressed_Bg">#5A4D46</SolidColorBrush>
             <SolidColorBrush x:Key="Button_Hover_Border">#776F6A</SolidColorBrush>
+            <SolidColorBrush x:Key="Button_Ok_Bg">#497F54</SolidColorBrush>
+            <SolidColorBrush x:Key="Button_Ok_Fg">White</SolidColorBrush>
+            <SolidColorBrush x:Key="Button_Ok_Border">#3E6E48</SolidColorBrush>
+            <SolidColorBrush x:Key="Button_Ok_Hover_Bg">#3F7049</SolidColorBrush>
+            <SolidColorBrush x:Key="Button_Ok_Pressed_Bg">#355F3D</SolidColorBrush>
             <SolidColorBrush x:Key="Text_Muted_Fg">#B5A896</SolidColorBrush>
             <SolidColorBrush x:Key="Text_Fail_Fg">#F26C6C</SolidColorBrush>
             <SolidColorBrush x:Key="Form_Bg">#2A2421</SolidColorBrush>
@@ -99,6 +116,11 @@
             <!-- A shade lighter than the light theme's, which would all but vanish here. -->
             <SolidColorBrush x:Key="TileBorder">#6A6A6A</SolidColorBrush>
 
+            <SolidColorBrush x:Key="Tour_Dim">#AF000000</SolidColorBrush>
+            <SolidColorBrush x:Key="Tour_Card_Bg">#2B2623</SolidColorBrush>
+            <SolidColorBrush x:Key="Tour_Card_Fg">#E8E0DA</SolidColorBrush>
+            <SolidColorBrush x:Key="Tour_Card_Border">#5AFFFFFF</SolidColorBrush>
+
             <StaticResource x:Key="NavigationBarBackground" ResourceKey="Card_Bg" />
             <StaticResource x:Key="NavigationBarForeground" ResourceKey="Fg" />
             <StaticResource x:Key="ButtonBackground" ResourceKey="Button_Bg" />
@@ -118,15 +140,13 @@
          buttons beside it. -->
     <Thickness x:Key="NavigationPageTopBarMargin">8,4,8,4</Thickness>
 
-    <!-- The room the iPad's window controls take at the left of a bar - none but on an iPad
-         (Views/WindowControls.cs), where MainView sets its own. -->
-    <Thickness x:Key="WindowControlsPadding">0</Thickness>
-
     <!-- The same in both themes, as on the desktop. -->
     <SolidColorBrush x:Key="Schematics_TemporaryBar_Bg">Khaki</SolidColorBrush>
     <SolidColorBrush x:Key="Schematics_TemporaryBar_Fg">Black</SolidColorBrush>
     <SolidColorBrush x:Key="Schematics_TemporaryBar_Border">#8C7E2E</SolidColorBrush>
 
-    <!-- A gear, for the way to Settings: eight teeth round a hole, in a 24 x 24 box. -->
-    <StreamGeometry x:Key="GearIcon">F0 M 10.48,4.35 L 10.77,1.57 A 10.5,10.5 0 0 1 13.23,1.57 L 13.52,4.35 A 7.8,7.8 0 0 1 16.33,5.51 L 18.50,3.75 A 10.5,10.5 0 0 1 20.25,5.50 L 18.49,7.67 A 7.8,7.8 0 0 1 19.65,10.48 L 22.43,10.77 A 10.5,10.5 0 0 1 22.43,13.23 L 19.65,13.52 A 7.8,7.8 0 0 1 18.49,16.33 L 20.25,18.50 A 10.5,10.5 0 0 1 18.50,20.25 L 16.33,18.49 A 7.8,7.8 0 0 1 13.52,19.65 L 13.23,22.43 A 10.5,10.5 0 0 1 10.77,22.43 L 10.48,19.65 A 7.8,7.8 0 0 1 7.67,18.49 L 5.50,20.25 A 10.5,10.5 0 0 1 3.75,18.50 L 5.51,16.33 A 7.8,7.8 0 0 1 4.35,13.52 L 1.57,13.23 A 10.5,10.5 0 0 1 1.57,10.77 L 4.35,10.48 A 7.8,7.8 0 0 1 5.51,7.67 L 3.75,5.50 A 10.5,10.5 0 0 1 5.50,3.75 L 7.67,5.51 A 7.8,7.8 0 0 1 10.48,4.35 Z M 8.60,12.00 A 3.4,3.4 0 1 1 15.40,12.00 A 3.4,3.4 0 1 1 8.60,12.00 Z</StreamGeometry>
+    <!-- A steaming cup, for "Keep screen on" over a schematic - the sign keeping a screen awake
+         has on other systems (Windows' PowerToys Awake, the Mac's and Android's "Caffeine"). Lines
+         to be stroked, not filled: the cup, its handle and three wisps of steam, in a 24 x 24 box. -->
+    <StreamGeometry x:Key="KeepScreenOnIcon">M 4,11 H 16 V 16 A 4,4 0 0 1 12,20 H 8 A 4,4 0 0 1 4,16 Z M 16,12.5 H 17.5 A 2.5,2.5 0 0 1 17.5,17.5 H 16 M 7,4 C 6,5.5 8,6.5 7,8 M 10,4 C 9,5.5 11,6.5 10,8 M 13,4 C 12,5.5 14,6.5 13,8</StreamGeometry>
 </ResourceDictionary>

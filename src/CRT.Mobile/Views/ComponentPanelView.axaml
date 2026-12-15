@@ -6,13 +6,18 @@
              x:Class="CRT.Mobile.Views.ComponentPanelView"
              x:DataType="vm:ComponentPanel">
     <UserControl.Resources>
-        <!-- A file to open: its name, and what it is - or that it is downloading, or why it could not. -->
+        <!-- A file to open: its name, and what it is - or that it is downloading, or why it could not.
+
+             *** WHY IT COULD NOT WAS GREY, NOT THE FAILURE COLOUR (found 2026-12-14,
+             ComponentPanelViewTests). *** In a template, a {DynamicResource} written on a control
+             loses to a style with a class (rowDetail's grey) - a plain value such as FontSize does
+             not. So the reason has no class: its size and wrapping are its own. -->
         <DataTemplate x:Key="FileRow" x:DataType="vm:FileItem">
             <Button Classes="row compact" Command="{Binding OpenCommand}">
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Spacing="2">
                         <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                        <TextBlock Classes="rowDetail" FontSize="12" Foreground="{DynamicResource Text_Fail_Fg}" Text="{Binding Problem}"
+                        <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Text_Fail_Fg}" Text="{Binding Problem}"
                                    IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
                     <TextBlock Grid.Column="1" Classes="rowDetail" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"
@@ -30,6 +35,14 @@
             <Setter Property="Background" Value="{Binding Fill}" />
             <Setter Property="Foreground" Value="{Binding Ink}" />
             <Setter Property="BorderBrush" Value="{Binding Fill}" />
+        </Style>
+
+        <!-- A pin without a baseline opens nothing, so its row is disabled - and looks like every
+             other pin's (owner decision, 2026-12-14), not dimmed on the theme's grey fill. -->
+        <Style Selector="Button.pin:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Table_BorderRowLine}" />
         </Style>
     </UserControl.Styles>
 
@@ -173,7 +186,7 @@
                     <ItemsControl ItemsSource="{Binding Pins}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:PinItem">
-                                <Button Classes="row compact" Padding="0,8" Command="{Binding OpenCommand}"
+                                <Button Classes="row compact pin" Padding="0,8" Command="{Binding OpenCommand}"
                                         IsHitTestVisible="{Binding HasImage}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>

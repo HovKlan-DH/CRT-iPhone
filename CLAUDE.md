@@ -11,24 +11,31 @@ now and Android later. It is the project owner's first App Store app.
 
 - `src/CRT.Mobile/` - everything shared: `Data/` (reading the published data, the phone's copy of it), `Logic/`
   (pure rules, tested without UI), `KiCad/` (a board's KiCad files read, and the traces drawn over its pictures),
-  `ViewModels/`, `Views/` (one page each), `Controls/ZoomImage.cs` (pinch, drag, tap), `Themes/` (the colours and
+  `ViewModels/`, `Views/` (one page each), `Controls/` (`ZoomImage.cs`: pinch, drag, tap; `PullToRefresh.cs`), `Themes/` (the colours and
   the styles every page shares, which `App.axaml` and the tests' app both include). No iOS, Android or desktop
   API in here.
 - `src/CRT.Mobile.iOS/` - the iPhone app: starts the shared project, and opens files in Quick Look and links in
   Safari for it (`IosOpener.cs`, set as `Views/PlatformOpener.Current` - Avalonia 12.2.1's own launcher shows no
   file on iOS), and tells it whether the phone is on mobile data (`IosNetwork.cs`, iOS's "expensive" network path,
-  set as `Data/MobileData.InUse`). The home-screen name is in its `Info.plist`; the bundle id and build number in its `.csproj`; the
+  set as `Data/MobileData.InUse`), and gives its requests iOS's handler without iOS's own HTTP cache (`IosHttp.cs`,
+  set as `Data/PlatformHttp.Handler` - with that cache iOS answered the app's checks itself, with a day-old list;
+  the Mac preview's .NET handler keeps none, so only the simulator or the phone shows it), and pauses the phone's
+  Auto-Lock for it (UIKit's idle timer, set as `Views/AutoLock.Pause` in `AppDelegate`). The home-screen name is in its `Info.plist`; the bundle id and build number in its `.csproj`; the
   version (`1.0.0`) in `Directory.Build.props`, which About and the feedback mail's subject show whole and
   the App Store gets only the numbers of (`1.0.0`, its `ApplicationDisplayVersion` - the App Store refuses a
   label). **The version must be `CHANGELOG.md`'s newest** (`ChangelogTests`): the repository's changelog, written by
   hand in the desktop CRT's form (the comment at its top shows it), embedded in the app and shown on About
   (`Logic/Changelog.cs` reads it, `Views/ChangelogLineTemplate.cs` draws it). The home-screen icon is **`AppIcon.icon`, an
-  Icon Composer icon**: one layer, `Assets/Monitor.png` (the desktop CRT's `Assets/CRT_icon.png` on nothing, made by
-  `swift tools/app-icon/make-icon.swift <in> <Monitor.png>`), and `icon.json`, the background behind it. iOS 26 and
-  later draw it in every home-screen style - default, dark, clear (see-through, as the owner asked) and tinted -
-  and the build flattens it for older iOS. A flat 1024-px picture cannot do that: it stays an opaque square, and
-  iOS fills its transparent parts with black. Xcode's `ictool` draws it in each style without a phone (the
-  script's header has the command).
+  Icon Composer icon** whose one layer is the desktop CRT's `Assets/CRT-icons/CRT-AppStore.png` as it is (owner
+  request, 2026-12-14: "the icon you should use specifically for the iPhone home icon is CRT-AppStore.png") - the
+  monitor on its own dark blue, opaque, so iOS 26's clear and tinted styles turn the whole square grey or tinted,
+  not the monitor alone - and `icon.json` beside it; the build flattens it for older iOS. Inside the app (the first
+  page, About, the desktop preview's window) it is the desktop's `Assets/CRT-icons/PNG/CRT-icon-512.png`, drawn
+  with high-quality scaling as the desktop draws it. Xcode's `ictool` draws the home-screen icon in each style
+  without a phone: `"/Applications/Xcode.app/Contents/Applications/Icon
+  Composer.app/Contents/Executables/ictool" src/CRT.Mobile.iOS/AppIcon.icon --export-image --output-file x.png
+  --platform iOS --rendition ClearLight --width 1024 --height 1024 --scale 1` (renditions: Default, Dark,
+  ClearLight, ClearDark, TintedLight, TintedDark).
 - **Licensed GPL v3 with an app store permission** (`LICENSE`, owner's decision, 2026-12-11): the official
   GPL text, then a section 7 permission to pass the app on through an app store, in the desktop CRT's layout.
   Public on GitHub (`HovKlan-DH/CRT-iPhone`), its `README.md` only pointing to the desktop CRT's project page - the
@@ -40,7 +47,15 @@ now and Android later. It is the project owner's first App Store app.
   fails for a package in `Directory.Packages.props` that is neither shown nor listed as not shipping.
 - A tap's click and vibration are Avalonia's own (`PlatformFeedback`), which **iOS gives every Button by default**
   - `MainView` sets them from Settings on every button and schematic (`Logic/TapFeedback.cs`). A new tappable control
-  that should click (not a Button) calls `PerformFeedback` and joins that style with the class `tappable`.
+  that should click (not a Button) calls `PerformFeedback` and joins that style with the class `tappable`. A list
+  pulled far enough to refresh (`PullToRefresh`) gets the vibration alone, never the click.
+- **"Keep screen on"** (owner request, 2026-12-15: "always-visible", "fast and easy to toggle", remembered for every
+  schematic): a round toggle in a bottom corner of the schematic - the right upright, the left sideways, where the
+  bar is gone (owner request, 2026-12-15) - drawn as a steaming cup, the sign Windows' PowerToys Awake and the
+  "Caffeine" apps use, and green while on. On, the phone's Auto-Lock waits while a schematic, or a picture opened
+  from its panel, is on the screen (`MainView.KeepsScreenOn`, `PhoneSettings.KeepScreenOn`); a tap says for 2 s
+  beside it what it did ("Screen stays on", "Screen sleeps as usual"). iOS heeds it only while the app is on the
+  screen.
 - `src/CRT.Mobile.Desktop/` - the phone app in a phone-sized window on the Mac, for trying a change in seconds.
   Never shipped.
 - `store/` - the App Store listing: `listing.md`, every App Store Connect field ready to paste (its texts within
@@ -49,11 +64,13 @@ now and Android later. It is the project owner's first App Store app.
   upload raises the build number**, `ApplicationVersion`); and `screenshots/`, 6.9" (1320 x 2868, the size Apple requires), in upload order. Taken with
   `CRT_START` in an iPhone 17 Pro Max simulator set to US English (`xcrun simctl spawn <udid> defaults write -g
   AppleLocale -string en_US`, then a reboot - the Mac's Danish clock showed "09.41"), its status bar fixed with
-  `xcrun simctl status_bar <udid> override --time 9:41 --batteryState charged --batteryLevel 100`; a component's
+  `xcrun simctl status_bar <udid> override --time 9:41 --batteryState charged --batteryLevel 100 --cellularMode
+  active --cellularBars 4` (without the last two the signal is four dots); a component's
   baseline thumbnails need about 30 s to load the first time. The schematics zoomed in with `zoom:`
   (`...|Top (replica)|U7|zoom:3@0.3544,0.5586` - below U7, so the picture's white margin above the board stays
   out - the pins with `...|Board layout|U7|#pins|zoom:3` in the dark theme and `"sheetShare":0.6`,
-  `...|Bottom (replica)|net:~{RESET}|zoom:2.4@0.715,0.4`). Installing the app again moves its data folder, so ask
+  `...|Bottom (replica)|net:~{RESET}|zoom:2.4@0.715,0.4`); Settings, last, with `CRT_START="Settings"` and the
+  simulator's own downloaded data counted (owner request, 2026-12-14). Installing the app again moves its data folder, so ask
   `get_app_container` again before writing its `settings.json`. Retaken when a page they show changes, then made RGB
   without an alpha channel (`swift tools/store-screenshots/flatten.swift store/screenshots/*.png`).
 - `tests/CRT.Mobile.Tests/` - xunit v3, like the desktop CRT's tests. A test that needs real controls runs them on
@@ -68,7 +85,16 @@ now and Android later. It is the project owner's first App Store app.
   fail fails its download. The tests' app includes the real `Themes/`: with a page's `DynamicResource` colours
   missing, a touch on the image viewer's bar landed on the page behind it. The headless font is smaller than the
   phone's (a 14-pt line is 11 pt high), so text cut off by a too-small box shows only on the phone.
-- A control in a page's `NavigationPage.TopCommandBar` (the gear, "Clear") sits in the navigation bar, outside the
+- **The first page has no navigation bar** (owner's choice of three demos, 2026-12-15): a card with the app's icon
+  (84 pt) and, beside it, its name on one line (made smaller to fit, never wrapped: about 19 pt on a 375-pt
+  iPhone), "Repair data for classic computers" and how many computers and boards the list holds
+  (`HardwareListViewModel.Counts`), **fixed at the top** - loading, a notice and the pull's spinner show under it;
+  then the hardware under a "Computers" heading, in a card, each row ending in ›, and **Settings as a section of
+  its own**, one row like a computer's (owner requests, 2026-12-15, after a gear in a bar, on the name's line and
+  on its own line were tried: no gear). A hardware's boards are listed the same way, under "Boards" - the card is
+  `Border.listCard` in `Themes/Styles.axaml`. The page keeps below the status bar by Avalonia's safe area, and
+  moves the card right of an iPad's window controls itself.
+- A control in a page's `NavigationPage.TopCommandBar` ("Clear") sits in the navigation bar, outside the
   page, and does not inherit the page's DataContext - the page's code-behind hands it over. The bar is 48 pt with
   4 above and below (`NavigationPageTopBarMargin` in `Themes/Resources.axaml`), and a Button clips its text -
   "Clear" with 10 pt above and below was cut off on the phone when it had 32. **A tap on the bar beside its
@@ -77,16 +103,26 @@ now and Android later. It is the project owner's first App Store app.
 - **Every page's `Header` is its view model**, which `MainView.PageTitle` draws: the `Title`, and over it, smaller,
   the `Subtitle` - the board the page is on, as the lists named it (the board's own file names 9 of 14 boards
   otherwise: "250407" for "250407 (long board)"), passed down from the board page.
-- A page further in is pushed (`INavigator.OpenAsync`); a task of its own - the feedback - is a **sheet** sliding up
-  over the app (`OpenSheetAsync`, Avalonia's modal), as an iPhone writes a mail. A sheet has no navigation bar:
-  its page draws its own top row (Cancel, title, Send).
+- **Every page further in is pushed** (`INavigator.OpenAsync`), under the same bar - the feedback too (owner
+  request, 2026-12-14: "identical to the About, so it has that same header"; it was a sheet sliding up over the
+  app, with its own Cancel and Send at its top). Its Send is a button in the page, the desktop's green "Accept"
+  button (`Button.accept`, its `Button_Ok_*` colours), and the page shrinks to what the keyboard leaves
+  (`InputPaneAwareDecorator`), so Send can be scrolled to on a small iPhone. The back arrow - or the swipe from the
+  screen's left edge, the only place Avalonia's swipe-back starts - leaves it, and stops a send still going; what
+  was written and not sent is there again when the page is opened again while the app runs
+  (`PhoneSettings.FeedbackDraft`, never written to the file).
 - **On an iPad (iPadOS 26 and later) a window's top-left corner holds its window controls** (the three dots), which
-  covered the back arrow, the first page's icon and the sheet's Cancel (found 2026-12-13). Their width is UIKit's
-  horizontally adapted safe area minus the plain one (`src/CRT.Mobile.iOS/IosWindowControls.cs`, handed to the
-  shared project as `Views/WindowControls.Width`; 66 pt on an iPad Air 11"), and an iPhone's is 0. `MainView` moves
-  the navigation bar's row right by it (the row's margin: on iOS Avalonia sets the bar's own padding to the safe
-  area) and gives a sheet's top row the resource `WindowControlsPadding`. A page drawing its own top row uses that
-  resource too. Seen in the iPad Air 11-inch simulator, which opens the app in a window.
+  covered the back arrow, the first page's icon and the feedback sheet's Cancel (found 2026-12-13). Their width is
+  UIKit's horizontally adapted safe area minus the plain one (`src/CRT.Mobile.iOS/IosWindowControls.cs`, handed to
+  the shared project as `Views/WindowControls.Width`; 66 pt on an iPad Air 11"), and **an iPhone's is 0 because
+  the device's model is asked first**: an iPhone's rounded screen corners adapt the safe area too (18 pt upright on
+  an iPhone 17 Pro Max, which pushed every bar's title and back arrow right until 2026-12-14), and the app, made
+  for the iPhone alone, has the phone idiom on an iPad as well. `MainView`
+  moves the navigation bar's row right by it (the row's margin: on iOS Avalonia sets the bar's own padding to the
+  safe area). The pages without a bar keep clear of them themselves: the first page's title card
+  (`HardwareListPage.ClearWindowControls`), and what is over the schematic's picture turned sideways
+  (`SchematicPage.PlaceOverPicture`). Seen in the iPad Air
+  11-inch simulator, which opens the app in a window.
 
 ## The data is the desktop CRT's public API
 
@@ -116,7 +152,12 @@ copy is shown instead.
   changes with it.
 - **Usage statistics** (owner decision, 2026-12-11): the desktop CRT's launch check-in and its board views (a board
   page open 10 s, pages further in included), sent to the same server by `Data/UsageReporter.cs`, with a Settings
-  switch that is on at first - Apple's guideline 5.1.1(ii) asks for a way to say no. **Only a phone's Release build
+  switch that is on at first - Apple's guideline 5.1.1(ii) asks for a way to say no. Its words are the desktop's
+  "Configuration" tab's - heading, switch and text (its `TabConfiguration.UsageStatisticsTextParts`; owner request,
+  2026-12-14), with "checked" said as "turned on", "unchecked" as "turned off", and the text's "Fun facts" a link in
+  it, as the desktop's (a tap on or near its words, `SettingsPage.axaml.cs` - Avalonia 12.2.1 has no link inline) -
+  and change with them. The desktop's "Learn more" beside its check box is left out (owner request, 2026-12-15):
+  Apple asks for the privacy policy in the app, which About links to, not for it. **Only a phone's Release build
   sends** (`App.UsageServer`): the desktop preview and every Debug build, the simulator's too, never do, so the
   developer's own tries are not counted. The owner's own Release build on the iPhone (`.dev`) **does send**, on
   purpose: it is how the owner tests and checks the statistics (owner decision, 2026-12-12). Turned off, the views waiting in `board-views.json` are deleted. As the
@@ -150,14 +191,28 @@ copy is shown instead.
 - The board list says each board's date (`revisionDate`, only in the board's own file), so it fetches every board's
   file behind the list, one by one - about 100 KB each as the phone downloads them, and on the phone when the
   board is opened. `DataClient` shares one download between two pages asking for the same board.
+- **The main file and a board file are asked for again each time a page needs them**, with the saved copy's ETag,
+  so the server answers "304 Not Modified" when nothing changed. The server's Apache adds `-gzip` to a compressed
+  answer's tag and matches only the tag without it, so both are sent (`DataClient.TagsToSend`; before, every check
+  downloaded the whole file). The hardware list is also asked for again when the app comes back to the screen
+  (`MainView.ReturnedToScreenAsync`, from Avalonia's `IActivatableLifetime` - iOS keeps an app suspended for days)
+  and when it is pulled down (`Controls/PullToRefresh.cs`; owner request, 2026-12-13), its rows made anew only when
+  the list changed. **The pull is the app's own, as an iPhone's list does it** - the list following the finger with
+  iOS's rubber band, a spinner filling in above it, a vibration tick and the refresh at 72 pt, the list resting under
+  the spinner until done: Avalonia's `RefreshContainer` was "really not that fluent" on the phone (owner report). `xcrun simctl launch` with `SIMCTL_CHILD_CFNETWORK_DIAGNOSTICS=3`, then `xcrun
+  simctl spawn <udid> log show --predicate 'process == "CRT.Mobile.iOS" AND eventMessage CONTAINS "summary for
+  task"'`, shows each request's status and whether iOS's cache answered it.
 - **Only what a saved board still names is kept on the phone** (owner request, 2026-12-13: the desktop's cleanup,
   "always do this clean-up, so only files mapped are being kept"): `Data/CacheCleanup.cs` keeps the main file, the
   saved file of each board it lists, and the stored files those name, and deletes the rest - 20 s after the start
   and after a main or board file came in changed (`DataClient.CleanUpSoon`). It **fails closed** (a list that will
-  not read deletes nothing) and keeps anything written in the 5 minutes before a run. Settings shows how much is
-  held (`DataClient.SavedBytes`, the desktop's size wording). Nothing is in the app when it is installed: every
-  file comes from the server as it is first opened.
-- **"Download updates over Wi-Fi only"** (Settings, off at first; owner request, 2026-12-13): on mobile data a saved
+  not read deletes nothing) and keeps anything written in the 5 minutes before a run. Settings' "Storage" shows how
+  much is held (`DataClient.SavedBytes`, the desktop's size wording) and has "Delete downloaded data" (owner request,
+  2026-12-14), which asks first in a popup and then empties the cache (`DataClient.DeleteAllAsync`) -
+  settings.json and the board views waiting to be sent are not in it, and stay. Nothing is in the app when it is
+  installed: every file comes from the server as it is first opened.
+- **"Download over Wi-Fi only"** (Settings' "Data download", off at first; owner requests, 2026-12-13, and the words
+  2026-12-15, with no text under it): on mobile data a saved
   main or board file is shown as it is, the server not asked (`DataClient.UpdatesWait`, the notice
   `UpdatesWaitForWifiNotice` on the hardware list and the board page); what is not on the phone yet still downloads.
   The simulator is never on mobile data - only the iPhone with Wi-Fi off shows it.
@@ -172,7 +227,7 @@ copy is shown instead.
 ```sh
 dotnet build CRT-Mobile.slnx
 dotnet test tests/CRT.Mobile.Tests/CRT.Mobile.Tests.csproj
-dotnet run --project src/CRT.Mobile.Desktop        # the desktop preview; mouse drag, wheel, click
+dotnet run --project src/CRT.Mobile.Desktop        # the desktop preview; mouse drag, wheel, click, Escape goes back
 ```
 
 iOS simulator (`xcrun simctl list devices available` for the ids):
@@ -201,13 +256,24 @@ A third part `net:<KiCad net name>` traces that net instead, as a tap on it woul
 once its picture has come, to that many times the whole picture, the chosen component in the middle - or, as
 `zoom:<times>@<x>,<y>`, the point at those fractions of the picture's width and height
 (`"Commodore/C64/250407|Board layout|U7|zoom:3"`). `CRT_START="Settings"` and `CRT_START="About"` open those
-pages, `CRT_START="Feedback"` the feedback sheet, and a hardware's name its list of boards (`CRT_START="Commodore 64"`).
+pages, `CRT_START="Feedback"` the feedback page, and a hardware's name its list of boards (`CRT_START="Commodore 64"`).
 `CRT_START="About|Privacy"` unfolds About's privacy note, scrolled into view; `CRT_START="About|Licences"` its licences, and a third
-part opens one's text (`"About|Licences|.NET"`).
+part opens one's text (`"About|Licences|.NET"`). `CRT_START="Settings|Delete"` taps "Delete downloaded data", its popup
+asking first.
 
 **`CRT_LANDSCAPE` set turns a Debug build to landscape** a second after it starts (`AppDelegate`), as turning the phone
 would - the simulator has no command for it: `SIMCTL_CHILD_CRT_LANDSCAPE=1 xcrun simctl launch ...`, with or without
-`CRT_START`. Every page was checked in landscape on 2026-12-13 (the app allows it on the iPhone) and needed no change.
+`CRT_START`. Every page was checked in landscape on 2026-12-13 (the app allows it on the iPhone) and none was broken;
+the schematic page's own landscape view came after, as the owner asked (below).
+Set to a number of seconds (`SIMCTL_CHILD_CRT_LANDSCAPE=20`), it turns the app upright again that long after the start,
+to see a page come back. **Turned sideways, the schematic page has the whole screen** (owner request, 2026-12-13): no
+navigation bar, no hint or component panel - both back upright (`SchematicPage.FitTo`, from the window's shape, not
+the page's, which the bar changes); the way back is the swipe from the left edge, whose 20 pt the picture then
+leaves to it (`ZoomImage.LeavesEdgeToSwipeBack`). The picture goes edge to edge,
+under iOS's safe area (62 pt at each side on an iPhone 17 Pro Max), and fills the width (`ZoomView.FillsWidth`) unless
+that leaves less than two thirds of its height in view; pinched out, it is still shown whole. What is over the picture
+keeps inside the safe area. A status bar may take a moment to come back after the turn, so a screenshot taken at once
+can miss it.
 
 **The app runs on iOS 17 and later** (`SupportedOSPlatformVersion` and Info.plist's `MinimumOSVersion`, kept the
 same), the oldest it was seen working on: every page in the simulators "CRT iPhone SE2 iOS 17.5" and "CRT iPhone Xs
@@ -220,7 +286,7 @@ The phone's copy of the data is in the app's `Library/Caches/CRT-Mobile` (`xcrun
 dk.classic-repair-toolbox.crt data`); on the Mac preview, `~/Library/Caches/CRT-Mobile`. Delete it to start empty.
 What the phone remembers (the component panel's height, the region chosen on each board - `boardRegions`, with
 `region` the last chosen anywhere for a board never set - the Settings page's theme, click, vibration,
-`updatesOnWifiOnly` and `sendUsage`, `feedbackEmail`, the address feedback was last sent with, and `lastCheckInDay`, with `checkInDayNumber`
+`updatesOnWifiOnly` and `sendUsage`, the schematic's `keepScreenOn`, `feedbackEmail`, the address feedback was last sent with, and `lastCheckInDay`, with `checkInDayNumber`
 until that day's check-in is answered) is `Library/Application Support/CRT-Mobile/settings.json` - on the Mac,
 `~/Library/Application Support/CRT-Mobile/settings.json`. Writing one there (`{"theme":"Dark","sheetShare":0.9}`)
 is how to see the dark theme or a tall component panel in the simulator. The board views not yet sent wait beside

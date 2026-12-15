@@ -32,6 +32,43 @@ public static class UiTest
         UiTest.Session.Dispatch(body, CancellationToken.None).GetAwaiter().GetResult();
     }
 
+    // For a test off the UI thread that still needs Avalonia's platform, such as a view model
+    // decoding a picture into a Bitmap. The platform starts with the first UI test, so without
+    // this such a test passed only when a UI test had run before it (found 2026-12-14).
+    public static void StartPlatform()
+    {
+        UiTest.Run(static () => { });
+    }
+
+    // Until it holds, with the dispatcher running - what the (fake) server sends comes back to
+    // the UI thread through it.
+    public static void WaitFor(Func<bool> condition)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        while (!condition())
+        {
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), "Waited 10 seconds.");
+            Thread.Sleep(10);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    // Time passing as on the phone: the screen drawn at about 60 frames a second, which a glide,
+    // a fade or a scroll's coasting needs to go on.
+    public static void Pass(TimeSpan time)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        do
+        {
+            Thread.Sleep(16);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+        }
+        while (clock.Elapsed < time);
+    }
+
     // A page shown as the app shows it: pushed on a NavigationPage (with its swipe-back), in a
     // phone-sized window, laid out. Close the window when done.
     public static Window ShowInPages(Page page)

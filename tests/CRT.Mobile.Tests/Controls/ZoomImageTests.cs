@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
@@ -94,6 +95,67 @@ public sealed class ZoomImageTests
                 picture.CentreOn = new PictureFocus(part);
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(picture.Bounds.Width / 2, picture.OnScreen(part.Center).X, precision: 3);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // A part asked for glides to the middle over a quarter of a second, fast at first and slowing
+    // into place, rather than jumping there - every other test turns the glide off. A finger put
+    // down while it glides stops it where it is, and the picture stays there.
+    [Fact]
+    public void A_part_to_centre_glides_to_the_middle_and_a_finger_down_stops_it_where_it_is()
+    {
+        UiTest.Run(() =>
+        {
+            using var bitmap = new WriteableBitmap(new PixelSize(2000, 1000), new Vector(96, 96));
+            var picture = new ZoomImage { Source = bitmap };
+            Window window = UiTest.ShowInPages(new ContentPage { Content = picture });
+
+            try
+            {
+                Assert.Equal(TimeSpan.FromMilliseconds(250), picture.GlideTime);
+                var touch = new Touch(window);
+                var middle = new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2);
+                ZoomImageTests.Tap(touch, picture, middle);
+                ZoomImageTests.Tap(touch, picture, middle);
+
+                // Far right of the middle, zoomed in.
+                var part = new Rect(1700, 480, 40, 40);
+                Point from = picture.OnScreen(part.Center);
+                Assert.True(from.X - middle.X > 200, $"The part is {from.X - middle.X} right of the middle.");
+
+                picture.CentreOn = new PictureFocus(part);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(from.X, picture.OnScreen(part.Center).X, precision: 3);
+
+                UiTest.Pass(TimeSpan.FromMilliseconds(80));
+                double partWay = picture.OnScreen(part.Center).X;
+                Assert.True(partWay < from.X - 1 && partWay > middle.X + 1, $"80 ms into the glide the part is at {partWay}, from {from.X} to {middle.X}.");
+
+                UiTest.Pass(TimeSpan.FromMilliseconds(300));
+                Assert.Equal(middle.X, picture.OnScreen(part.Center).X, precision: 3);
+                Assert.Equal(middle.Y, picture.OnScreen(part.Center).Y, precision: 3);
+
+                // Moved away, asked for again, and a finger down 60 ms in.
+                ZoomImageTests.Drag(touch, picture, new Point(100, 100), new Vector(150, 0));
+                from = picture.OnScreen(part.Center);
+                picture.CentreOn = new PictureFocus(part);
+                Dispatcher.UIThread.RunJobs();
+                UiTest.Pass(TimeSpan.FromMilliseconds(60));
+
+                var finger = touch.Press(picture, new Point(40, 40));
+                double stopped = picture.OnScreen(part.Center).X;
+                Assert.True(stopped < from.X - 1 && stopped > middle.X + 1, $"60 ms into the glide the part is at {stopped}, from {from.X} to {middle.X}.");
+
+                UiTest.Pass(TimeSpan.FromMilliseconds(300));
+                Assert.Equal(stopped, picture.OnScreen(part.Center).X, precision: 3);
+                touch.Release(picture, finger, new Point(40, 40));
+                UiTest.Pass(TimeSpan.FromMilliseconds(100));
+                Assert.Equal(stopped, picture.OnScreen(part.Center).X, precision: 3);
             }
             finally
             {
@@ -438,6 +500,566 @@ public sealed class ZoomImageTests
                 picture.Source = second;
                 Assert.Equal(picture.Bounds.Width, picture.OnScreen(default).X, precision: 3);
                 tapped.SetResult();
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Fingers seldom spread along a level line: a pinch at a slant zooms by the fingers' own
+    // spread, about the point between them - which stays under them - and both fingers moving
+    // together take the picture with them.
+    [Fact]
+    public void A_pinch_at_a_slant_zooms_about_the_point_between_the_fingers_and_moving_both_pans()
+    {
+        UiTest.Run(() =>
+        {
+            using var bitmap = new WriteableBitmap(new PixelSize(2000, 2000), new Vector(96, 96));
+            var picture = new ZoomImage { Source = bitmap };
+            Window window = UiTest.ShowInPages(new ContentPage { Content = picture });
+
+            try
+            {
+                var touch = new Touch(window);
+                var middle = new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2);
+
+                // Zoomed in first: the whole picture cannot move, so a pinch from there keeps
+                // the picture's edges rather than the point between the fingers.
+                ZoomImageTests.Pinch(touch, picture, middle, fromSpread: 50, toSpread: 150);
+                double before = ZoomImageTests.ScaleOf(picture);
+                Point underMiddle = (middle - picture.OnScreen(default)) / before;
+                var slant = new Vector(40, 30);
+                var first = touch.Press(picture, middle - slant);
+                var second = touch.Press(picture, middle + slant);
+
+                // Spread from 100 points to 200, a finger at a time.
+                for (int step = 1; step <= 10; step++)
+                {
+                    double times = 1 + (step * 0.1);
+                    touch.Move(picture, first, middle - (slant * times));
+                    touch.Move(picture, second, middle + (slant * times));
+                }
+
+                Assert.Equal(2, ZoomImageTests.ScaleOf(picture) / before, precision: 3);
+                Assert.Equal(middle.X, picture.OnScreen(underMiddle).X, precision: 2);
+                Assert.Equal(middle.Y, picture.OnScreen(underMiddle).Y, precision: 2);
+
+                // Both moved 40 points right and 30 down, a step at a time.
+                for (int step = 1; step <= 10; step++)
+                {
+                    Vector moved = slant * step / 10;
+                    touch.Move(picture, first, middle - (slant * 2) + moved);
+                    touch.Move(picture, second, middle + (slant * 2) + moved);
+                }
+
+                touch.Release(picture, first, middle - slant);
+                touch.Release(picture, second, middle + (slant * 3));
+
+                Assert.Equal(2, ZoomImageTests.ScaleOf(picture) / before, precision: 3);
+                Assert.Equal(middle.X + 40, picture.OnScreen(underMiddle).X, precision: 2);
+                Assert.Equal(middle.Y + 30, picture.OnScreen(underMiddle).Y, precision: 2);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // A finger never rests quite still: one that trembles a little - up to 10 points - is still
+    // a tap; one that moved further is not, even when it comes back to lift where it went down.
+    // The taps are far apart, or the second would be a double tap.
+    [Fact]
+    public void A_finger_that_trembles_is_still_a_tap_and_one_that_moved_is_not()
+    {
+        UiTest.Run(() =>
+        {
+            var taps = new List<ImageTap>();
+            using var bitmap = new WriteableBitmap(new PixelSize(2000, 2000), new Vector(96, 96));
+            var picture = new ZoomImage { Source = bitmap, TapCommand = new RelayCommand<ImageTap>(tap => taps.Add(tap!)) };
+            Window window = UiTest.ShowInPages(new ContentPage { Content = picture });
+
+            try
+            {
+                var touch = new Touch(window);
+                var middle = new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2);
+
+                void Trace(Point from, params Vector[] path)
+                {
+                    var finger = touch.Press(picture, from);
+
+                    foreach (Vector by in path)
+                        touch.Move(picture, finger, from + by);
+
+                    touch.Release(picture, finger, from + path[^1]);
+                }
+
+                Trace(middle - new Vector(100, 0), new Vector(3, 4));
+                Assert.Single(taps);
+
+                Trace(middle + new Vector(100, 0), new Vector(3, 4), new Vector(6, 8));
+                Assert.Equal(2, taps.Count);
+
+                Trace(middle, new Vector(6, 8), new Vector(12, 16), new Vector(6, 8), default);
+                Assert.Equal(2, taps.Count);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // While swiped, the picture goes with the finger; let go short of a step it slides back, and
+    // past one it slides out that way - and the next picture slides in from the other side.
+    [Fact]
+    public void A_swiped_picture_follows_the_finger_and_slides_back_out_or_in()
+    {
+        UiTest.Run(() =>
+        {
+            var step = new TaskCompletionSource();
+            int next = 0;
+            using var first = new WriteableBitmap(new PixelSize(2000, 1000), new Vector(96, 96));
+            using var second = new WriteableBitmap(new PixelSize(2000, 1000), new Vector(96, 96));
+            var picture = new ZoomImage
+            {
+                Source = first,
+                NextCommand = new AsyncRelayCommand(() =>
+                {
+                    next++;
+                    return step.Task;
+                }),
+                PreviousCommand = new RelayCommand(() => { }),
+            };
+            Window window = UiTest.ShowInPages(new ContentPage { Content = picture });
+
+            try
+            {
+                var touch = new Touch(window);
+                var middle = new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2);
+                double left = picture.OnScreen(default).X;
+                double width = picture.Bounds.Width;
+
+                // 30 points: with the finger, then back.
+                var finger = touch.Press(picture, middle);
+
+                for (int moved = 2; moved <= 30; moved += 2)
+                    touch.Move(picture, finger, middle - new Vector(moved, 0));
+
+                Assert.Equal(left - 30, picture.OnScreen(default).X, precision: 3);
+                touch.Release(picture, finger, middle - new Vector(30, 0));
+                UiTest.Pass(TimeSpan.FromMilliseconds(400));
+                Assert.Equal(left, picture.OnScreen(default).X, precision: 3);
+                Assert.Equal(0, next);
+
+                // 80 points: out to the left, where it waits for the next picture.
+                ZoomImageTests.Drag(touch, picture, middle, new Vector(-80, 0));
+                UiTest.Pass(TimeSpan.FromMilliseconds(400));
+                Assert.Equal(1, next);
+                Assert.Equal(left - width, picture.OnScreen(default).X, precision: 3);
+
+                // The step done as its picture comes: that picture still slides all the way in.
+                picture.Source = second;
+                step.SetResult();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(left + width, picture.OnScreen(default).X, precision: 3);
+                UiTest.Pass(TimeSpan.FromMilliseconds(400));
+                Assert.Equal(left, picture.OnScreen(default).X, precision: 3);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // A swipe the system takes the finger from (Notification Center, a call) never hears its
+    // lift: it slides back with no step, and the next finger swipes as ever - not taken for a
+    // second finger beside one long gone.
+    [Fact]
+    public void A_swipe_the_system_takes_the_finger_from_slides_back_and_the_next_finger_swipes()
+    {
+        UiTest.Run(() =>
+        {
+            int next = 0;
+            using var bitmap = new WriteableBitmap(new PixelSize(2000, 1000), new Vector(96, 96));
+            var picture = new ZoomImage { Source = bitmap, NextCommand = new RelayCommand(() => next++) };
+            Window window = UiTest.ShowInPages(new ContentPage { Content = picture });
+            IPointer? pointer = null;
+            picture.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+            try
+            {
+                var touch = new Touch(window);
+                var middle = new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2);
+                double left = picture.OnScreen(default).X;
+                var finger = touch.Press(picture, middle);
+
+                for (int moved = 2; moved <= 40; moved += 2)
+                    touch.Move(picture, finger, middle - new Vector(moved, 0));
+
+                Assert.Equal(left - 40, picture.OnScreen(default).X, precision: 3);
+
+                // As the system takes a touch: its capture goes, and no lift is ever heard.
+                pointer!.Capture(null);
+                UiTest.Pass(TimeSpan.FromMilliseconds(400));
+
+                Assert.Equal(left, picture.OnScreen(default).X, precision: 3);
+                Assert.Equal(0, next);
+
+                ZoomImageTests.Drag(touch, picture, middle, new Vector(-80, 0));
+                Assert.Equal(1, next);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Two fingers are a pinch, never a tap, however still they kept - and a second finger on a
+    // swipe ends it: the picture back where it was, and no step when the fingers lift.
+    [Fact]
+    public void Two_fingers_are_never_a_tap_and_a_second_finger_ends_a_swipe()
+    {
+        UiTest.Run(() =>
+        {
+            int next = 0;
+            var taps = new List<ImageTap>();
+            using var bitmap = new WriteableBitmap(new PixelSize(2000, 1000), new Vector(96, 96));
+            var picture = new ZoomImage
+            {
+                Source = bitmap,
+                NextCommand = new RelayCommand(() => next++),
+                TapCommand = new RelayCommand<ImageTap>(tap => taps.Add(tap!)),
+            };
+            Window window = UiTest.ShowInPages(new ContentPage { Content = picture });
+
+            try
+            {
+                var touch = new Touch(window);
+                var middle = new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2);
+                double left = picture.OnScreen(default).X;
+                var aside = new Vector(50, 0);
+
+                var first = touch.Press(picture, middle - aside);
+                var second = touch.Press(picture, middle + aside);
+                touch.Release(picture, first, middle - aside);
+                touch.Release(picture, second, middle + aside);
+                Assert.Empty(taps);
+
+                first = touch.Press(picture, middle);
+
+                for (int moved = 2; moved <= 60; moved += 2)
+                    touch.Move(picture, first, middle - new Vector(moved, 0));
+
+                Assert.Equal(left - 60, picture.OnScreen(default).X, precision: 3);
+                second = touch.Press(picture, middle + new Vector(0, 100));
+                UiTest.Pass(TimeSpan.FromMilliseconds(400));
+                Assert.Equal(left, picture.OnScreen(default).X, precision: 3);
+
+                touch.Release(picture, second, middle + new Vector(0, 100));
+                touch.Release(picture, first, middle - new Vector(60, 0));
+                Assert.Equal(0, next);
+                Assert.Empty(taps);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // A tap, a finger moved, and a tap on the first one's spot, all quickly: the last is a tap
+    // of its own, not the second of a double tap. And with no picture to step to, a finger moved
+    // sideways on the whole picture moves nothing.
+    [Fact]
+    public void A_finger_moved_between_two_taps_keeps_them_from_being_a_double_tap()
+    {
+        UiTest.Run(() =>
+        {
+            var taps = new List<ImageTap>();
+            using var bitmap = new WriteableBitmap(new PixelSize(2000, 1000), new Vector(96, 96));
+            var picture = new ZoomImage { Source = bitmap, TapCommand = new RelayCommand<ImageTap>(tap => taps.Add(tap!)) };
+            Window window = UiTest.ShowInPages(new ContentPage { Content = picture });
+
+            try
+            {
+                var touch = new Touch(window);
+                var middle = new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2);
+                double left = picture.OnScreen(default).X;
+                double scale = ZoomImageTests.ScaleOf(picture);
+
+                ZoomImageTests.Tap(touch, picture, middle);
+                var finger = touch.Press(picture, middle);
+
+                for (int moved = 2; moved <= 30; moved += 2)
+                    touch.Move(picture, finger, middle + new Vector(moved, 0));
+
+                Assert.Equal(left, picture.OnScreen(default).X, precision: 3);
+                touch.Release(picture, finger, middle + new Vector(30, 0));
+                ZoomImageTests.Tap(touch, picture, middle);
+
+                Assert.Equal(2, taps.Count);
+                Assert.Equal(scale, ZoomImageTests.ScaleOf(picture), precision: 6);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // A touch's time counts from long before - on the phone from its start, here from the
+    // window's - so the taps here come a while after it opened: a finger held, then a quick tap,
+    // is no double tap; two quick taps are, zooming in 4 times.
+    [Fact]
+    public void Two_quick_taps_a_while_on_zoom_in_and_a_finger_held_first_does_not()
+    {
+        UiTest.Run(() =>
+        {
+            using var bitmap = new WriteableBitmap(new PixelSize(2000, 1000), new Vector(96, 96));
+            var picture = new ZoomImage { Source = bitmap };
+            Window window = UiTest.ShowInPages(new ContentPage { Content = picture });
+
+            try
+            {
+                var touch = new Touch(window);
+                var middle = new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2);
+                double whole = ZoomImageTests.ScaleOf(picture);
+                Thread.Sleep(350);
+
+                var finger = touch.Press(picture, middle);
+                Thread.Sleep(350);
+                touch.Release(picture, finger, middle);
+                ZoomImageTests.Tap(touch, picture, middle);
+                Assert.Equal(whole, ZoomImageTests.ScaleOf(picture), precision: 6);
+
+                Thread.Sleep(350);
+                ZoomImageTests.Tap(touch, picture, middle);
+                ZoomImageTests.Tap(touch, picture, middle);
+                Assert.Equal(whole * 4, ZoomImageTests.ScaleOf(picture), precision: 6);
+
+                // A third quick tap starts a double tap of its own, not one with the second: the
+                // fourth goes back to the whole picture.
+                ZoomImageTests.Tap(touch, picture, middle);
+                Assert.Equal(whole * 4, ZoomImageTests.ScaleOf(picture), precision: 6);
+                ZoomImageTests.Tap(touch, picture, middle);
+                Assert.Equal(whole, ZoomImageTests.ScaleOf(picture), precision: 6);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // A part asked for before its picture has come - a schematic still downloading - is centred
+    // as soon as the picture is there. Turned sideways the picture fills the width and can be
+    // moved up and down, so centring shows.
+    [Fact]
+    public void A_part_asked_for_before_its_picture_came_is_centred_when_it_comes()
+    {
+        UiTest.Run(() =>
+        {
+            var picture = new ZoomImage { GlideTime = TimeSpan.Zero, FillsWidth = true };
+            Window window = UiTest.ShowInPages(new ContentPage { Content = picture });
+
+            try
+            {
+                Size view = picture.Bounds.Size;
+                const int Width = 1000;
+                int height = (int)(1.25 * view.Height * Width / view.Width);
+                using var bitmap = new WriteableBitmap(new PixelSize(Width, height), new Vector(96, 96));
+                var part = new Rect(450, height * 0.58, 100, 20);
+
+                picture.CentreOn = new PictureFocus(part);
+                Dispatcher.UIThread.RunJobs();
+                picture.Source = bitmap;
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(view.Width / Width, ZoomImageTests.ScaleOf(picture), precision: 6);
+                Assert.Equal(view.Height / 2, picture.OnScreen(part.Center).Y, precision: 2);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Turned sideways with a component chosen near the top of the board: filling the width shows
+    // only the middle of the picture's height, so the picture comes back to the component rather
+    // than leaving it above the screen.
+    [Fact]
+    public void Turned_to_fill_the_width_the_part_asked_for_stays_in_view()
+    {
+        UiTest.Run(() =>
+        {
+            var picture = new ZoomImage { GlideTime = TimeSpan.Zero };
+            var page = new ContentPage { Content = picture };
+            NavigationPage.SetHasNavigationBar(page, false);
+            Window window = UiTest.ShowInPages(page);
+            (window.Width, window.Height) = (800, 400);
+            Dispatcher.UIThread.RunJobs();
+
+            try
+            {
+                Size view = picture.Bounds.Size;
+                const int Width = 1000;
+                int height = (int)(1.25 * view.Height * Width / view.Width);
+                using var bitmap = new WriteableBitmap(new PixelSize(Width, height), new Vector(96, 96));
+                var part = new Rect(450, 10, 100, 20);
+
+                // Whole, the part is in view where it is.
+                picture.Source = bitmap;
+                picture.CentreOn = new PictureFocus(part);
+                Dispatcher.UIThread.RunJobs();
+                Assert.InRange(picture.OnScreen(part.Center).Y, 0, view.Height);
+
+                picture.FillsWidth = true;
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal(view.Width / Width, ZoomImageTests.ScaleOf(picture), precision: 6);
+                Assert.InRange(picture.OnScreen(part.Center).Y, 0, view.Height);
+
+                // Zoomed in elsewhere, it stays where it is: only a fitted picture comes back.
+                picture.FillsWidth = false;
+                Dispatcher.UIThread.RunJobs();
+                var touch = new Touch(window);
+                var elsewhere = new Point(view.Width * 0.8, view.Height * 0.8);
+                ZoomImageTests.Tap(touch, picture, elsewhere);
+                ZoomImageTests.Tap(touch, picture, elsewhere);
+                Point corner = picture.OnScreen(new Point(Width, height));
+                picture.FillsWidth = true;
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(corner, picture.OnScreen(new Point(Width, height)));
+
+                // Without a part asked for, it fills the width in the middle of the height. (The
+                // picture again, to be fitted.)
+                picture.FillsWidth = false;
+                picture.CentreOn = null;
+                picture.Source = null;
+                picture.Source = bitmap;
+                Dispatcher.UIThread.RunJobs();
+                picture.FillsWidth = true;
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Equal((view.Height - (height * view.Width / Width)) / 2, picture.OnScreen(default).Y, precision: 2);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Left to the swipe-back (the schematic sideways), a finger within 20 points of the window's
+    // left edge - where Avalonia's swipe-back starts - drawn sideways is taken by it; drawn up or
+    // down it still moves the picture, and the picture goes on as before. One further in is kept
+    // from the swipe-back, as every finger is when not asked.
+    [Fact]
+    public void A_finger_at_the_left_edge_is_left_to_the_swipe_back_only_when_asked()
+    {
+        UiTest.Run(() =>
+        {
+            using var bitmap = new WriteableBitmap(new PixelSize(2000, 1000), new Vector(96, 96));
+            var picture = new ZoomImage { Source = bitmap, GlideTime = TimeSpan.Zero };
+            var page = new ContentPage { Content = picture };
+            NavigationPage.SetHasNavigationBar(page, false);
+            Window window = UiTest.ShowInPages(page);
+            (window.Width, window.Height) = (800, 400);
+            Dispatcher.UIThread.RunJobs();
+
+            try
+            {
+                var touch = new Touch(window);
+                var middle = new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2);
+                ZoomImageTests.Tap(touch, picture, middle);
+                ZoomImageTests.Tap(touch, picture, middle);
+                Assert.True(ZoomImageTests.ScaleOf(picture) > 1);
+
+                Point point = new(1000, 500);
+
+                // Not asked: the edge's finger is the picture's, sideways too.
+                Point before = picture.OnScreen(point);
+                ZoomImageTests.Drag(touch, picture, new Point(10, 200), new Vector(40, 0));
+                Assert.Equal(before.X + 40, picture.OnScreen(point).X, precision: 1);
+
+                picture.LeavesEdgeToSwipeBack = true;
+
+                foreach (double x in (double[])[2, 20])
+                {
+                    // Sideways: the swipe-back takes it after a few points.
+                    before = picture.OnScreen(point);
+                    ZoomImageTests.Drag(touch, picture, new Point(x, 200), new Vector(40, 0));
+                    Assert.InRange(picture.OnScreen(point).X - before.X, 0, 20);
+
+                    // Up or down: the picture's.
+                    before = picture.OnScreen(point);
+                    ZoomImageTests.Drag(touch, picture, new Point(x, 200), new Vector(0, -40));
+                    Assert.Equal(before.Y - 40, picture.OnScreen(point).Y, precision: 1);
+                }
+
+                // Further in, kept from the swipe-back: the picture's, sideways too.
+                before = picture.OnScreen(point);
+                ZoomImageTests.Drag(touch, picture, new Point(22, 200), new Vector(40, 0));
+                Assert.Equal(before.X + 40, picture.OnScreen(point).X, precision: 1);
+
+                // A finger the swipe-back took is gone from the picture: one finger moves it, not
+                // a pinch with one left behind.
+                double scale = ZoomImageTests.ScaleOf(picture);
+                before = picture.OnScreen(point);
+                ZoomImageTests.Drag(touch, picture, new Point(400, 200), new Vector(-40, 30));
+                Assert.Equal(scale, ZoomImageTests.ScaleOf(picture), precision: 9);
+                Assert.Equal(before.X - 40, picture.OnScreen(point).X, precision: 6);
+                Assert.Equal(before.Y + 30, picture.OnScreen(point).Y, precision: 6);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Left to the swipe-back, a pinch whose first finger went down at the left edge is still a
+    // pinch: once a second finger is down, the edge's finger moving right - as pinching in moves
+    // it - is the picture's, not the swipe-back's (code review, 2026-12-15).
+    [Fact]
+    public void A_pinch_started_at_the_left_edge_is_kept_from_the_swipe_back()
+    {
+        UiTest.Run(() =>
+        {
+            using var bitmap = new WriteableBitmap(new PixelSize(2000, 1000), new Vector(96, 96));
+            var picture = new ZoomImage { Source = bitmap, GlideTime = TimeSpan.Zero, LeavesEdgeToSwipeBack = true };
+            var page = new ContentPage { Content = picture };
+            NavigationPage.SetHasNavigationBar(page, false);
+            Window window = UiTest.ShowInPages(page);
+            (window.Width, window.Height) = (800, 400);
+            Dispatcher.UIThread.RunJobs();
+
+            try
+            {
+                var touch = new Touch(window);
+                var middle = new Point(picture.Bounds.Width / 2, picture.Bounds.Height / 2);
+                ZoomImageTests.Tap(touch, picture, middle);
+                ZoomImageTests.Tap(touch, picture, middle);
+                double scale = ZoomImageTests.ScaleOf(picture);
+
+                var edge = new Point(10, 200);
+                var other = new Point(700, 200);
+                var edgeFinger = touch.Press(picture, edge);
+                var otherFinger = touch.Press(picture, other);
+
+                for (int step = 1; step <= 20; step++)
+                    touch.Move(picture, edgeFinger, edge + new Vector(step * 2, 0));
+
+                touch.Release(picture, edgeFinger, edge + new Vector(40, 0));
+                touch.Release(picture, otherFinger, other);
+
+                Assert.Equal(scale * (650.0 / 690.0), ZoomImageTests.ScaleOf(picture), precision: 6);
             }
             finally
             {

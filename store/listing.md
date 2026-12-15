@@ -23,13 +23,13 @@ App Store are in English (primary language: English (U.K.) or English (U.S.)). S
 
 **Promotional text** (170 - can be changed at any time, without a review):
 
-> Schematics, component details, oscilloscope baselines and KiCad traces for classic computer boards - the same data as the Classic Repair Toolbox desktop application.
+> Schematics, component details, oscilloscope baselines and KiCad traces for classic computers - the same data as the cross-platform Classic Repair Toolbox desktop app.
 
 **Description** (4000):
 
 > Classic Repair Toolbox helps you diagnose and repair classic and vintage computers. Choose a computer and its board, open its schematics and board layouts, zoom in, and tap a component to see what it is - with its pictures, an oscilloscope baseline for each pin, datasheets and replacement parts.
 >
-> It is the iPhone companion of the free Classic Repair Toolbox desktop application for Windows, Linux and macOS, and shows the same data - right on the workbench, next to the board you are repairing.
+> It is the iPhone companion of the free and open source Classic Repair Toolbox desktop application for Windows, Linux and macOS, and shows the same data - available for you right on the workbench, next to the board you are repairing.
 >
 > WHAT YOU GET
 > • Schematics, board layouts and PCB replicas of each board, with the date of their data
@@ -38,16 +38,17 @@ App Store are in English (primary language: English (U.K.) or English (U.S.)). S
 > • Oscilloscope baselines: what each pin should look like on a working board, with the expected reading, time/div, volts/div and trigger level
 > • KiCad traces: on boards with KiCad data, tap a trace to follow it on every schematic of the board
 > • Regions such as PAL and NTSC, remembered for each board
+> • Keep the screen on while a schematic is open, for working at the bench
 > • Light and dark themes
 > • Works offline: what you have opened stays on the phone
 >
-> COMPUTERS
+> COMPUTERS SUPPORTED
 > Commodore 64, Commodore 128, Commodore VIC-20, Commodore 16, Commodore Plus/4, Amstrad CPC 664 and ZX Spectrum 16K/48K - and more as boards are added to the data.
 >
 > FREE AND OPEN
 > No account, no ads and no tracking. The app is free software under the GNU GPL version 3, and its source code is on GitHub. Anonymous usage statistics show which boards are used - you can turn them off in Settings.
 >
-> Classic Repair Toolbox is an independent project, not affiliated with or endorsed by the makers of the computers it covers.
+> Classic Repair Toolbox is an independent community project, not affiliated with or endorsed by the makers of the computers it covers.
 
 **Keywords** (100, commas without spaces; words already in the name and subtitle count without being repeated):
 
@@ -69,7 +70,8 @@ cross-platform application's project page on GitHub
 
 **Sign-in required:** No.
 
-**Contact:** your name, phone number and email - only App Review sees them.
+**Contact:** Dennis Helligsø, dennis@classic-repair-toolbox.dk, and your phone number - typed into App Store
+Connect only, never here: this repository is public on GitHub, and only App Review sees the field.
 
 **Notes:**
 
@@ -77,13 +79,9 @@ cross-platform application's project page on GitHub
 >
 > To see the main features: tap Commodore 64, then 250407 (long board), then Board layout, and tap the chip U7 (CPU 6510, left of the middle). The panel below shows its pictures, oscilloscope baselines and pins. For KiCad traces, open "Bottom (replica)" on the same board and tap a copper trace.
 >
-> The gear at the top right of the first page opens Settings: the theme, a click and vibration on taps, "Send anonymous statistics" (on at first - the daily check-in and board views described in About > Privacy and at https://classic-repair-toolbox.dk/privacy/), and "Send feedback", which emails the developer.
+> The "Settings" row at the bottom of the first page opens Settings: the theme, a click and vibration on taps, downloads over Wi-Fi only, the downloaded data's size with a way to delete it, "Send anonymous usage statistics" (on at first - the daily check-in and board views described in About > Privacy and at https://classic-repair-toolbox.dk/privacy/), and "Send feedback", which emails the developer.
 >
 > The app is the iPhone companion of the open-source desktop application Classic Repair Toolbox (https://github.com/HovKlan-DH/Classic-Repair-Toolbox) and shows the same data.
-
-When Commodore's permission has come, add to the notes - and attach it under **Attachment**:
-
-> The Commodore name and logo in the app icon are used with written permission from [the company], attached.
 
 ## Age rating answers
 

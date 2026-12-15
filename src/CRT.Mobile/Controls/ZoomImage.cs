@@ -97,6 +97,9 @@ public sealed class ZoomImage : Control, ICustomHitTest
     public static readonly StyledProperty<PictureFocus?> CentreOnProperty =
         AvaloniaProperty.Register<ZoomImage, PictureFocus?>(nameof(ZoomImage.CentreOn));
 
+    public static readonly StyledProperty<bool> FillsWidthProperty =
+        AvaloniaProperty.Register<ZoomImage, bool>(nameof(ZoomImage.FillsWidth));
+
     // How far from a rectangle a tap still picks it, and how far a finger may move and still
     // tap - both in screen points.
     private const double TapReach = 14;
@@ -112,6 +115,10 @@ public sealed class ZoomImage : Control, ICustomHitTest
 
     // A stroke this many screen points wide, at any zoom, so a small component stays visible.
     private const double StrokeWidth = 2;
+
+    // How near the left edge a finger starts Avalonia 12.2's swipe-back: from 20 points in it
+    // went back, from 22 it did not (measured 2026-12-14, headless).
+    private const double SwipeBackEdge = 20;
 
     // How long a picture takes to slide out, in, or back.
     private static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(180);
@@ -256,6 +263,19 @@ public sealed class ZoomImage : Control, ICustomHitTest
         set => this.SetValue(ZoomImage.CentreOnProperty, value);
     }
 
+    // Fitted, across the whole width rather than whole (ZoomView.FillsWidth) - the schematic
+    // turned sideways.
+    public bool FillsWidth
+    {
+        get => this.GetValue(ZoomImage.FillsWidthProperty);
+        set => this.SetValue(ZoomImage.FillsWidthProperty, value);
+    }
+
+    // A finger put down within SwipeBackEdge of the window's left edge is not kept from the
+    // pages' swipe-back - the schematic turned sideways, which has no back arrow
+    // (SchematicPage.FitTo). Elsewhere the picture keeps every finger: the back arrow is there.
+    public bool LeavesEdgeToSwipeBack { get; set; }
+
     // How long a glide to a focus takes - none in the tests, whose headless clock does not run
     // as a phone's does.
     internal TimeSpan GlideTime { get; set; } = TimeSpan.FromMilliseconds(250);
@@ -271,7 +291,7 @@ public sealed class ZoomImage : Control, ICustomHitTest
     {
         this.StopGliding();
         this.view.Fit();
-        this.view.ZoomAt(at.Transform(this.view.Transform), times);
+        this.view.ZoomAt(at.Transform(this.view.Transform), times * this.view.WholeScale / this.view.Scale);
         this.view.PanTo(this.view.OffsetCentring(at));
         this.InvalidateVisual();
     }
@@ -390,6 +410,23 @@ public sealed class ZoomImage : Control, ICustomHitTest
             if (this.pendingFocus is not null)
                 this.InvalidateArrange();
         }
+        else if (change.Property == ZoomImage.FillsWidthProperty)
+        {
+            this.StopGliding();
+            bool wasFitted = this.view.IsFitted;
+            this.view.FillsWidth = this.FillsWidth;
+
+            // Filling the width shows only the middle of the picture's height: a fitted picture,
+            // refitted as the phone turns, comes back to the part asked for - the chosen
+            // component - once the new size is laid out.
+            if (wasFitted && this.CentreOn is not null)
+            {
+                this.pendingFocus = this.CentreOn;
+                this.InvalidateArrange();
+            }
+
+            this.InvalidateVisual();
+        }
         else if (change.Property == ZoomImage.SourceProperty)
         {
             this.StopGliding();
@@ -445,8 +482,19 @@ public sealed class ZoomImage : Control, ICustomHitTest
         // does. The picture then lost that finger (OnPointerCaptureLost), so on the iPhone a pinch
         // zoomed a fraction and stopped, and pinching out barely worked. Skipping the gesture
         // recognisers for this finger, until it lifts, keeps it here; the Back button stays.
-        e.PreventGestureRecognition();
-        e.Pointer.Capture(this);
+        //
+        // Left to the swipe-back (LeavesEdgeToSwipeBack), a first finger at the window's left
+        // edge is not kept from it: drawn sideways, the swipe-back takes it and goes back, and
+        // the picture hears that as its capture lost; otherwise it taps and moves the picture.
+        bool leftToSwipeBack = this.LeavesEdgeToSwipeBack && this.pointers.Count == 1 &&
+                               e.GetPosition(TopLevel.GetTopLevel(this)).X <= ZoomImage.SwipeBackEdge;
+
+        if (!leftToSwipeBack)
+        {
+            e.PreventGestureRecognition();
+            e.Pointer.Capture(this);
+        }
+
         e.Handled = true;
 
         // A finger down ends a slide where it was going, and a glide where it is.
@@ -488,6 +536,17 @@ public sealed class ZoomImage : Control, ICustomHitTest
             return;
 
         Point at = e.GetPosition(this);
+
+        // A pinch is the picture's, its finger at the left edge too (code review, 2026-12-15):
+        // left to the swipe-back as it went down (OnPointerPressed), pinching in moved it right,
+        // and the swipe-back took it a few points later.
+        if (this.pointers.Count > 1)
+        {
+            e.PreventGestureRecognition();
+
+            if (e.Pointer.Captured != this)
+                e.Pointer.Capture(this);
+        }
 
         if (this.pointers.Count == 1)
         {

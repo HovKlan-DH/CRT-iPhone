@@ -34,13 +34,77 @@ public sealed class KiCadReadingTests
         Assert.Equal("1", root.ChildValue("after"));
     }
 
+    // Inside the data: lists nest, a comment's ")" closes nothing, an escaped quote ends no
+    // string, and a string counts as a parenthesis only when it is that one character - a quoted
+    // "(" closed by a real ")", a real "(" by a quoted ")"; "a" and "(x" count as nothing.
+    [Fact]
+    public void A_data_list_counts_its_lists_comments_and_strings_as_the_desktop_does()
+    {
+        SNode root = KiCadFixtures.Root("""
+            (top (picture (data "abc" (nested (deeper)) ; a ) in a comment
+              "\")" "a" "(" xyz) (y ")" "(x") x) (after 1))
+            """);
+        SNode picture = root.Child("picture")!;
+
+        Assert.Equal("data", picture.Child("data")!.Items.Single().Atom);
+        Assert.Equal(3, picture.Items.Count);
+        Assert.Equal("x", picture.Arg(1));
+        Assert.Equal("1", root.ChildValue("after"));
+    }
+
     [Fact]
     public void Lists_nested_past_the_limit_are_refused_rather_than_ending_the_app()
     {
         string deep = new string('(', SExpression.MaximumDepth + 1) + "x" + new string(')', SExpression.MaximumDepth + 1);
 
-        Assert.Throws<InvalidDataException>(() => SExpression.Parse(new StringReader(deep)));
+        InvalidDataException refused = Assert.Throws<InvalidDataException>(() => SExpression.Parse(new StringReader(deep)));
+        Assert.Equal("KiCad lists nested more than [1000] deep", refused.Message);
     }
+
+    // The reader fills a 16 K buffer at a time: an atom across its end reads whole, one longer
+    // than it too, and one that ends the file.
+    [Fact]
+    public void An_atom_across_the_readers_buffer_or_at_the_files_end_reads_whole()
+    {
+        string longer = new('x', 20_000);
+        string text = new string(' ', (16 * 1024) - 4) + "abcdefgh " + longer + " end";
+
+        Assert.Equal(["abcdefgh", longer, "end"], SExpression.Parse(new StringReader(text)).Select(node => node.Atom));
+    }
+
+    // An empty list has no head, nor does nothing; the arguments are the atoms after the head,
+    // blank ones and lists left out.
+    [Fact]
+    public void A_lists_head_and_arguments_leave_out_what_is_not_there()
+    {
+        SNode root = KiCadFixtures.Root("""(top () (layers "F.Cu" "" "  " (x) "B.Cu"))""");
+
+        Assert.Null(root.Items[1].Head());
+        Assert.Null(((SNode?)null).Head());
+        Assert.Equal(["F.Cu", "B.Cu"], root.Child("layers").Args());
+        Assert.Empty(((SNode?)null).Args());
+    }
+
+    // A file's root is its first list of that kind, in any case; a file without one has none. A
+    // file saved as UTF-16, its byte order mark saying so, reads as well.
+    [Fact]
+    public void A_files_root_is_its_first_list_of_that_kind_and_a_file_without_one_has_none()
+    {
+        using var folder = new TempFolder();
+        string path = Path.Combine(folder.Path, "board.kicad_pcb");
+        File.WriteAllText(path, "(other 1) (KICAD_PCB (version 2)) (kicad_pcb (version 3))");
+        string wide = Path.Combine(folder.Path, "wide.kicad_pcb");
+        File.WriteAllText(wide, "(kicad_pcb (version 4))", System.Text.Encoding.Unicode);
+
+        Assert.Equal("2", SExpression.ReadRoot(path, "kicad_pcb")!.ChildValue("version"));
+        Assert.Null(SExpression.ReadRoot(path, "kicad_sch"));
+        Assert.Equal("4", SExpression.ReadRoot(wide, "kicad_pcb")!.ChildValue("version"));
+    }
+
+    // Cancelled, reading stops at the first list.
+    [Fact]
+    public void Reading_cancelled_stops_at_the_first_list() =>
+        Assert.Throws<OperationCanceledException>(() => SExpression.Parse(new StringReader("(kicad_pcb (version 4))"), new CancellationToken(canceled: true)));
 
     [Fact]
     public void A_pads_place_turns_with_its_footprint_and_its_net_is_read_by_name()
@@ -148,7 +212,9 @@ public sealed class KiCadReadingTests
     [InlineData("/I{slash}O/Serial Bus/CNT", "CNT")]
     [InlineData(" A0 ", "A0")]
     [InlineData("/CPU/~{RESET}", "~{RESET}")]
-    public void A_nets_name_is_matched_by_its_last_part(string name, string normalized)
+    [InlineData("/RESET", "RESET")]
+    [InlineData(null, "")]
+    public void A_nets_name_is_matched_by_its_last_part(string? name, string normalized)
     {
         Assert.Equal(normalized, NetNames.Normalize(name));
     }
@@ -158,7 +224,8 @@ public sealed class KiCadReadingTests
     [InlineData("R/~{W}", "R//W")]
     [InlineData("A{slash}B", "A/B")]
     [InlineData("~", "")]
-    public void A_nets_name_is_shown_with_a_slash_for_KiCads_overbar(string name, string shown)
+    [InlineData(null, "")]
+    public void A_nets_name_is_shown_with_a_slash_for_KiCads_overbar(string? name, string shown)
     {
         Assert.Equal(shown, NetNames.Readable(name));
     }

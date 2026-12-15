@@ -113,6 +113,37 @@ public sealed class DataClientTests : IDisposable
         Assert.Equal([null, "\"v1\""], this.server.Requests.Select(r => r.IfNoneMatch));
     }
 
+    // *** EVERY CHECK DOWNLOADED THE WHOLE FILE AGAIN (2026-12-13). *** The server's Apache adds
+    // "-gzip" to a compressed answer's ETag and never matches that tag. Here the server keeps the
+    // tag and changes the file: answering "not modified", it leaves the copy as it was.
+    [Fact]
+    public async Task An_unchanged_file_is_not_downloaded_again_from_a_server_adding_gzip_to_its_tag()
+    {
+        this.server.AddsGzipToTags = true;
+        await this.client.GetMainFileAsync();
+        this.server.Put(DataTree.MainFilePath, Fixtures.MainJson(boardName: "Renamed"), "\"v1\"");
+
+        Loaded<MainFile> again = await this.client.GetMainFileAsync();
+
+        Assert.Equal(ReadFrom.Server, again.From);
+        Assert.Equal("250407 (long board)", again.Value.Boards[0].BoardName);
+        Assert.Equal([null, "\"v1-gzip\""], this.server.Requests.Select(r => r.IfNoneMatch));
+    }
+
+    [Theory]
+    [InlineData("\"75a8-660dfb2ab8d0d-gzip\"", false, "\"75a8-660dfb2ab8d0d-gzip\" \"75a8-660dfb2ab8d0d\"")]
+    [InlineData("\"75a8-660dfb2ab8d0d-gzip\"", true, "W/\"75a8-660dfb2ab8d0d-gzip\" W/\"75a8-660dfb2ab8d0d\"")]
+    [InlineData("\"v1-br\"", false, "\"v1-br\" \"v1\"")]
+    [InlineData("\"v1\"", false, "\"v1\"")]
+    [InlineData("\"-gzip\"", false, "\"-gzip\"")]
+    [InlineData("\"v1-gzip-x\"", false, "\"v1-gzip-x\"")]
+    public void The_tag_is_sent_also_without_the_servers_compression_suffix(string tag, bool weak, string sent)
+    {
+        var saved = new System.Net.Http.Headers.EntityTagHeaderValue(tag, weak);
+
+        Assert.Equal(sent, string.Join(" ", DataClient.TagsToSend(saved)));
+    }
+
     [Fact]
     public async Task A_changed_file_replaces_the_copy()
     {
@@ -166,7 +197,8 @@ public sealed class DataClientTests : IDisposable
         await this.client.GetMainFileAsync();
         this.server.Put(DataTree.MainFilePath, Fixtures.MainJson(formatVersion: 2, boardName: "From a later CRT"), "\"v2\"");
 
-        await Assert.ThrowsAsync<DataTooNewException>(() => this.client.GetMainFileAsync());
+        DataTooNewException refused = await Assert.ThrowsAsync<DataTooNewException>(() => this.client.GetMainFileAsync());
+        Assert.Equal("The list of boards needs a newer version of this app (its data is format 2; this version reads format 1). Please update the app.", refused.Message);
 
         this.server.Offline = true;
         Assert.Equal("250407 (long board)", (await this.client.GetMainFileAsync()).Value.Boards[0].BoardName);
@@ -206,7 +238,26 @@ public sealed class DataClientTests : IDisposable
     {
         this.server.Put(DataTree.MainFilePath, "{}", "\"v2\"");
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => this.client.GetMainFileAsync());
+        InvalidDataException refused = await Assert.ThrowsAsync<InvalidDataException>(() => this.client.GetMainFileAsync());
+        Assert.Equal("The list of boards has no format version.", refused.Message);
+    }
+
+    // JSON's "null" is JSON, but no data: said so with no copy, and with one the copy is shown.
+    [Fact]
+    public async Task A_file_of_only_null_is_said_to_be_empty_and_the_saved_copy_is_shown_instead()
+    {
+        this.server.Put(DataTree.MainFilePath, "null", "\"v2\"");
+
+        InvalidDataException refused = await Assert.ThrowsAsync<InvalidDataException>(() => this.client.GetMainFileAsync());
+        Assert.Equal("The list of boards is empty.", refused.Message);
+
+        this.server.Put(DataTree.MainFilePath, Fixtures.MainJson(), "\"v1\"");
+        await this.client.GetMainFileAsync();
+        this.server.Put(DataTree.MainFilePath, "null", "\"v2\"");
+
+        Loaded<MainFile> main = await this.client.GetMainFileAsync();
+        Assert.Equal(ReadFrom.SavedCopyServerFailing, main.From);
+        Assert.Equal(3, main.Value.Boards.Count);
     }
 
     // *** A PAGE SERVED IN THE DATA'S PLACE HID THE SAVED COPY (2026-12-11). *** A host's
@@ -254,8 +305,9 @@ public sealed class DataClientTests : IDisposable
         BoardFile board = (await this.client.GetBoardAsync(Fixtures.BoardId)).Value;
         this.server.Put(DataTree.StoredFilePath(Fixtures.ImageSha256, "x.png"), "cut short"u8.ToArray());
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => this.client.GetFileAsync(board, "Board Layout 250407 NTSC.png"));
+        InvalidDataException refused = await Assert.ThrowsAsync<InvalidDataException>(() => this.client.GetFileAsync(board, "Board Layout 250407 NTSC.png"));
 
+        Assert.Equal($"The download of [{DataTree.StoredFilePath(Fixtures.ImageSha256, "x.png")}] did not match its checksum.", refused.Message);
         Assert.DoesNotContain(this.cache.AllFiles(), path => path.Contains($"{Path.DirectorySeparatorChar}Files{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
     }
 
@@ -286,7 +338,8 @@ public sealed class DataClientTests : IDisposable
         BoardFile board = (await client.GetBoardAsync(Fixtures.BoardId)).Value;
         this.server.StallsMidBody = true;
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetFileAsync(board, "Board Layout 250407 NTSC.png").WaitAsync(TimeSpan.FromSeconds(10)));
+        HttpRequestException stopped = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetFileAsync(board, "Board Layout 250407 NTSC.png").WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal($"The download of [{DataTree.StoredFilePath(Fixtures.ImageSha256, "x.png")}] stopped coming.", stopped.Message);
 
         this.server.StallsMidBody = false;
         Assert.Equal(Fixtures.ImageBytes, await File.ReadAllBytesAsync(await client.GetFileAsync(board, "Board Layout 250407 NTSC.png")));
@@ -362,7 +415,9 @@ public sealed class DataClientTests : IDisposable
     {
         BoardFile board = (await this.client.GetBoardAsync(Fixtures.BoardId)).Value;
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => this.client.GetFileAsync(board, "../../secret.png"));
+        InvalidDataException refused = await Assert.ThrowsAsync<InvalidDataException>(() => this.client.GetFileAsync(board, "../../secret.png"));
+
+        Assert.Equal("The board lists no file named [../../secret.png].", refused.Message);
     }
 
     [Fact]
@@ -444,6 +499,225 @@ public sealed class DataClientTests : IDisposable
         Assert.True(File.Exists(Path.Combine([this.cache.Path, .. DataClient.BoardCopyName(Fixtures.BoardId).Split('/')])));
     }
 
+    // The board page shows the message whole: it names the board, and says to update.
+    [Fact]
+    public async Task A_board_in_a_newer_format_says_which_and_to_update()
+    {
+        this.server.Put(DataTree.BoardFilePath(Fixtures.BoardId), Fixtures.BoardJson(formatVersion: 2), "\"b2\"");
+
+        DataTooNewException refused = await Assert.ThrowsAsync<DataTooNewException>(() => this.client.GetBoardAsync(Fixtures.BoardId));
+
+        Assert.Equal($"The board {Fixtures.BoardId} needs a newer version of this app (its data is format 2; this version reads format 1). Please update the app.", refused.Message);
+    }
+
+    // A stored file the server answers with an error for is that error - said as the connection's
+    // trouble it is - not "did not match its checksum", and nothing of it is kept.
+    [Fact]
+    public async Task A_stored_file_the_server_answers_with_an_error_for_says_so_and_is_not_kept()
+    {
+        BoardFile board = (await this.client.GetBoardAsync(Fixtures.BoardId)).Value;
+        this.server.FailWith = HttpStatusCode.NotFound;
+
+        HttpRequestException failed = await Assert.ThrowsAsync<HttpRequestException>(() => this.client.GetFileAsync(board, "Board Layout 250407 NTSC.png"));
+
+        Assert.Equal(HttpStatusCode.NotFound, failed.StatusCode);
+        Assert.DoesNotContain(this.cache.AllFiles(), path => path.Contains($"{Path.DirectorySeparatorChar}Files{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+    }
+
+    // The board's file changing asks for the cleanup itself - nothing else need ask.
+    [Fact]
+    public async Task A_board_file_that_changed_asks_for_the_cleanup_itself()
+    {
+        var client = new DataClient(new HttpClient(this.server), FakeServer.Root, this.cache.Path) { CleanupAfter = TimeSpan.Zero };
+        await client.GetMainFileAsync();
+        string old = await client.GetFileAsync((await client.GetBoardAsync(Fixtures.BoardId)).Value, "Board Layout 250407 NTSC.png");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-1));
+        string newSha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("new bytes"u8.ToArray()));
+        this.server.Put(DataTree.BoardFilePath(Fixtures.BoardId), Fixtures.BoardJson().Replace(Fixtures.ImageSha256, newSha256, StringComparison.Ordinal), "\"b2\"");
+
+        await client.GetBoardAsync(Fixtures.BoardId);
+
+        Assert.True(await DataClientTests.Within(TimeSpan.FromSeconds(10), () => !File.Exists(old)), "The cleanup never ran.");
+    }
+
+    // The cleanup comes a while after it is asked for (20 s on the phone), and asked again before
+    // then, it is the same run.
+    [Fact]
+    public async Task The_cleanup_waits_its_while_and_asked_again_meanwhile_is_the_same_run()
+    {
+        var client = new DataClient(new HttpClient(this.server), FakeServer.Root, this.cache.Path) { CleanupAfter = TimeSpan.FromHours(1) };
+        await client.GetMainFileAsync();
+        string orphan = this.WriteOrphan();
+
+        Task first = client.CleanUpSoon();
+        Task again = client.CleanUpSoon();
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+
+        Assert.Same(first, again);
+        Assert.False(first.IsCompleted);
+        Assert.True(File.Exists(orphan));
+    }
+
+    // Once a cleanup has run, the next one asked for is a run of its own - and neither it nor
+    // "Delete downloaded data" waits for ever on the one before.
+    [Fact]
+    public async Task A_cleanup_or_delete_asked_for_after_another_has_finished_runs_too()
+    {
+        var client = new DataClient(new HttpClient(this.server), FakeServer.Root, this.cache.Path) { CleanupAfter = TimeSpan.Zero };
+        await client.GetMainFileAsync();
+        Task first = client.CleanUpSoon();
+        await first.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        string orphan = this.WriteOrphan();
+
+        Task second = client.CleanUpSoon();
+        await second.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.NotSame(first, second);
+        Assert.False(File.Exists(orphan));
+
+        await client.DeleteAllAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await client.DeleteAllAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await client.CleanUpSoon().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    // *** "STOPPED COMING" IS A WHILE WITH NOTHING, NOT A WHOLE DOWNLOAD TAKING LONGER. *** A big
+    // PCB on a slow line comes for minutes, a little at a time.
+    [Fact]
+    public async Task A_download_coming_slowly_but_steadily_is_not_given_up()
+    {
+        var slow = new SlowServer(this.server) { TrickleEvery = TimeSpan.FromMilliseconds(60) };
+        var client = new DataClient(new HttpClient(slow), FakeServer.Root, this.cache.Path) { StallAfter = TimeSpan.FromMilliseconds(400) };
+        BoardFile board = (await client.GetBoardAsync(Fixtures.BoardId)).Value;
+        var took = System.Diagnostics.Stopwatch.StartNew();
+
+        string path = await client.GetFileAsync(board, "Board Layout 250407 NTSC.png").WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.True(took.Elapsed > TimeSpan.FromMilliseconds(400), $"The download took only {took.ElapsedMilliseconds} ms - no longer than StallAfter, so it proves nothing.");
+        Assert.Equal(Fixtures.ImageBytes, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    // A server that never answers ends in HttpClient's time-out - the saved copy is shown, as
+    // without a connection.
+    [Fact]
+    public async Task A_server_that_never_answers_shows_the_saved_copy_as_without_a_connection()
+    {
+        var slow = new SlowServer(this.server);
+        var client = new DataClient(new HttpClient(slow) { Timeout = TimeSpan.FromMilliseconds(200) }, FakeServer.Root, this.cache.Path);
+        await client.GetMainFileAsync();
+        slow.Hangs = true;
+
+        Loaded<MainFile> main = await client.GetMainFileAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ReadFrom.SavedCopyNoConnection, main.From);
+        Assert.Equal(3, main.Value.Boards.Count);
+    }
+
+    // A file the server sends without a tag leaves none beside the copy: the old one, sent again,
+    // would name a file that copy no longer is.
+    [Fact]
+    public async Task A_file_sent_without_a_tag_lets_go_of_the_old_one()
+    {
+        await this.client.GetMainFileAsync();
+        this.server.Put(DataTree.MainFilePath, Fixtures.MainJson(boardName: "Renamed"));
+
+        Assert.Equal("Renamed", (await this.client.GetMainFileAsync()).Value.Boards[0].BoardName);
+        this.server.Requests.Clear();
+        await this.client.GetMainFileAsync();
+
+        Assert.Null(Assert.Single(this.server.Requests).IfNoneMatch);
+        Assert.False(File.Exists(Path.Combine(this.cache.Path, DataClient.MainCopyName + DataClient.EtagSuffix)));
+    }
+
+    // A stored file no board names, written a week ago.
+    private string WriteOrphan()
+    {
+        string sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("named by no board"u8.ToArray()));
+        string path = Path.Combine([this.cache.Path, .. DataTree.StoredFilePath(sha256, "old.png").Split('/')]);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "named by no board");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-7));
+        return path;
+    }
+
+    private static async Task<bool> Within(TimeSpan time, Func<bool> done)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+
+        while (!done())
+        {
+            if (waited.Elapsed > time)
+                return false;
+
+            await Task.Delay(20);
+        }
+
+        return true;
+    }
+
+    // The fake server, slower: a stored file's body a few bytes at a time, or no answer at all.
+    private sealed class SlowServer(FakeServer server) : DelegatingHandler(server)
+    {
+        public TimeSpan? TrickleEvery { get; init; }
+
+        public bool Hangs { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (this.Hangs)
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+
+            HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
+
+            if (this.TrickleEvery is { } every && request.RequestUri!.AbsolutePath.Contains("/Files/", StringComparison.Ordinal))
+                response.Content = new StreamContent(new TricklingStream(await response.Content.ReadAsByteArrayAsync(cancellationToken), every));
+
+            return response;
+        }
+    }
+
+    private sealed class TricklingStream(byte[] body, TimeSpan every) : Stream
+    {
+        private int sent;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (this.sent == body.Length)
+                return 0;
+
+            await Task.Delay(every, cancellationToken);
+            int count = Math.Min(Math.Min(4, buffer.Length), body.Length - this.sent);
+            body.AsMemory(this.sent, count).CopyTo(buffer);
+            this.sent += count;
+            return count;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     // Owner request, 2026-12-13: what Settings shows - every byte the phone holds of the data.
     [Fact]
     public async Task What_the_phone_holds_is_counted_in_bytes()
@@ -455,5 +729,110 @@ public sealed class DataClientTests : IDisposable
 
         Assert.Equal(this.cache.AllFiles().Sum(path => new FileInfo(path).Length), this.client.SavedBytes());
         Assert.True(this.client.SavedBytes() > Fixtures.ImageBytes.Length);
+    }
+
+    // "Delete downloaded data" while a saved file is being asked about: the server's "not
+    // modified" then answers for a copy no longer there, and the file is asked for again whole -
+    // not a "file not found" on the page.
+    [Fact]
+    public async Task A_copy_deleted_while_the_server_is_asked_is_asked_for_again_whole()
+    {
+        await this.client.GetMainFileAsync();
+        this.server.Requests.Clear();
+        this.server.Gate = new TaskCompletionSource();
+
+        Task<Loaded<MainFile>> asking = this.client.GetMainFileAsync();
+        await this.UntilAsked(1);
+        await this.client.DeleteAllAsync();
+        this.server.Gate.SetResult();
+
+        Loaded<MainFile> main = await asking.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ReadFrom.Server, main.From);
+        Assert.Equal(3, main.Value.Boards.Count);
+        Assert.Equal(["\"v1\"", null], this.server.Requests.Select(r => r.IfNoneMatch));
+        Assert.True(File.Exists(Path.Combine(this.cache.Path, DataClient.MainCopyName)));
+    }
+
+    // The same with no connection: what is said is the connection, as for any file not saved.
+    [Fact]
+    public async Task A_copy_deleted_while_the_server_is_asked_without_a_connection_says_so()
+    {
+        await this.client.GetMainFileAsync();
+        this.server.Gate = new TaskCompletionSource();
+        this.server.Offline = true;
+        this.server.Requests.Clear();
+
+        Task<Loaded<MainFile>> asking = this.client.GetMainFileAsync();
+        await this.UntilAsked(1);
+        await this.client.DeleteAllAsync();
+        this.server.Gate.SetResult();
+
+        HttpRequestException e = await Assert.ThrowsAsync<HttpRequestException>(() => asking.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Equal("No network.", e.Message);
+    }
+
+    private async Task UntilAsked(int requests)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        stop.CancelAfter(TimeSpan.FromSeconds(10));
+
+        while (this.server.Requests.Count < requests)
+            await Task.Delay(5, stop.Token);
+    }
+
+    // Owner request, 2026-12-14: Settings' "Delete downloaded data" - the main file, the board
+    // files, their ETags, the stored files and a part left behind, and their folders; the cache
+    // folder itself stays. What is opened next is downloaded whole again, not answered "not
+    // modified" for a copy no longer there.
+    [Fact]
+    public async Task Everything_downloaded_is_deleted_and_what_is_opened_next_downloads_again()
+    {
+        await this.client.GetMainFileAsync();
+        BoardFile board = (await this.client.GetBoardAsync(Fixtures.BoardId)).Value;
+        string stored = await this.client.GetFileAsync(board, "Board Layout 250407 NTSC.png");
+        await File.WriteAllTextAsync(stored + ".part", "left by a download never finished", TestContext.Current.CancellationToken);
+        Assert.True(this.cache.AllFiles().Length >= 6);
+
+        await this.client.DeleteAllAsync();
+
+        Assert.True(Directory.Exists(this.cache.Path));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(this.cache.Path));
+        Assert.Equal(0, this.client.SavedBytes());
+
+        this.server.Requests.Clear();
+        Loaded<MainFile> main = await this.client.GetMainFileAsync();
+        board = (await this.client.GetBoardAsync(Fixtures.BoardId)).Value;
+        Assert.Equal(Fixtures.ImageBytes, await File.ReadAllBytesAsync(await this.client.GetFileAsync(board, "Board Layout 250407 NTSC.png"), TestContext.Current.CancellationToken));
+
+        Assert.Equal(3, main.Value.Boards.Count);
+        Assert.All(this.server.Requests, r => Assert.Null(r.IfNoneMatch));
+        Assert.Equal(3, this.server.Requests.Count);
+    }
+
+    // What the phone remembers is beside the cache, not in it, and stays.
+    [Fact]
+    public async Task Deleting_everything_downloaded_stays_inside_the_cache()
+    {
+        using var phone = new TempFolder();
+        string cache = Path.Combine(phone.Path, "Caches", "CRT-Mobile");
+        string settings = Path.Combine(phone.Path, "settings.json");
+        await File.WriteAllTextAsync(settings, "{}", TestContext.Current.CancellationToken);
+        DataClient client = this.server.ClientCachingIn(cache);
+        await client.GetMainFileAsync();
+
+        await client.DeleteAllAsync();
+
+        Assert.Equal([settings], phone.AllFiles());
+    }
+
+    [Fact]
+    public async Task Deleting_everything_with_nothing_downloaded_yet_is_nothing()
+    {
+        DataClient client = this.server.ClientCachingIn(Path.Combine(this.cache.Path, "never made"));
+
+        await client.DeleteAllAsync();
+
+        Assert.Equal(0, client.SavedBytes());
     }
 }

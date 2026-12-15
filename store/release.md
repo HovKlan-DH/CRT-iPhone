@@ -81,8 +81,7 @@ name. The free Personal Team keeps signing only the `.dev` app on your own iPhon
     - **The version (1.0.0)**: the screenshots from `screenshots/` in their numbered order (the 6.9" box; Apple
       scales them for smaller iPhones), promotional text, description, keywords, support and marketing URLs,
       copyright; **Build** > Add Build > the uploaded build; **App Review Information**: sign-in not needed, your
-      contact details, the notes - and, once it has come, Commodore's permission under Attachment with the extra
-      line in the notes; **Version Release**: manually.
+      contact details, the notes; **Version Release**: manually.
 12. **Submit**: Add for Review, then Submit to App Review. The status goes Waiting for Review, In Review (most
     reviews take a day or two), then **Pending Developer Release** - press **Release This Version**. Within a day the
     app shows in every country's App Store.

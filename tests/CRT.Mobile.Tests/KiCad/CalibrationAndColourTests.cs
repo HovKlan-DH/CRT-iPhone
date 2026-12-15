@@ -39,12 +39,41 @@ public sealed class CalibrationAndColourTests
         Assert.Equal(world.Y, back.Y, precision: 9);
     }
 
-    // 10 px a mm across, 10 px a mm down: a 0.5 mm track is 5 px wide; at scale 2 across, 7.5.
+    // Mirrored down: a point a fifth of the way down the bounds lands four fifths of the way down
+    // the picture, and a tap there maps back to it.
+    [Fact]
+    public void A_row_mirrored_down_turns_the_view_upside_down_and_a_tap_maps_back()
+    {
+        var calibration = new Calibration(OffsetX: 0, OffsetY: 0, ScaleX: 1, ScaleY: 1, MirrorX: false, MirrorY: true);
+
+        Point pixel = calibration.ToImage(new Point(35, 30), CalibrationAndColourTests.World, CalibrationAndColourTests.Image);
+        Point back = calibration.ToWorld(pixel, CalibrationAndColourTests.World, CalibrationAndColourTests.Image);
+
+        Assert.Equal(250, pixel.X, precision: 9);
+        Assert.Equal(400, pixel.Y, precision: 9);
+        Assert.Equal(35, back.X, precision: 9);
+        Assert.Equal(30, back.Y, precision: 9);
+    }
+
+    // A view with no width or no height, or a row scaling the picture to nothing either way,
+    // maps no point.
+    [Fact]
+    public void A_view_or_a_row_of_no_size_maps_no_point()
+    {
+        Assert.Equal(default(Point), Calibration.Identity.ToImage(new Point(35, 30), new Rect(10, 20, 0, 50), CalibrationAndColourTests.Image));
+        Assert.Equal(default(Point), Calibration.Identity.ToImage(new Point(35, 30), new Rect(10, 20, 100, 0), CalibrationAndColourTests.Image));
+        Assert.Equal(default(Point), new Calibration(0, 0, 0, 1, false, false).ToWorld(new Point(250, 100), CalibrationAndColourTests.World, CalibrationAndColourTests.Image));
+        Assert.Equal(default(Point), new Calibration(0, 0, 1, 0, false, false).ToWorld(new Point(250, 100), CalibrationAndColourTests.World, CalibrationAndColourTests.Image));
+    }
+
+    // 10 px a mm across, 10 px a mm down: a 0.5 mm track is 5 px wide; at scale 2 across, 7.5,
+    // and at scale 2 down the same.
     [Fact]
     public void A_length_is_the_mean_of_the_two_axes_scales()
     {
         Assert.Equal(5, Calibration.Identity.LengthOnImage(0.5, CalibrationAndColourTests.World, CalibrationAndColourTests.Image), precision: 9);
         Assert.Equal(7.5, new Calibration(0, 0, -2, 1, false, false).LengthOnImage(0.5, CalibrationAndColourTests.World, CalibrationAndColourTests.Image), precision: 9);
+        Assert.Equal(7.5, new Calibration(0, 0, 1, -2, false, false).LengthOnImage(0.5, CalibrationAndColourTests.World, CalibrationAndColourTests.Image), precision: 9);
     }
 
     [Theory]

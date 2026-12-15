@@ -38,6 +38,14 @@
         <Setter Property="Foreground" Value="{DynamicResource Fg}" />
     </Style>
 
+    <!-- A list's scroll bar only shows where the list is, as an iPhone's does: a finger at the
+         screen's right edge goes to the row under it. *** THE BAR TOOK THE RIGHT 12 PT OF EVERY
+         LIST THAT SCROLLS (found 2026-12-14, BoardPageTests). *** A tap there opened nothing,
+         and a finger held there paged the list a whole screen up or down. -->
+    <Style Selector="ScrollBar">
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
     <!-- A tappable row of a list: the whole width, text on the left, a line under it - the
          desktop's table rows: its line, and its row colour while a finger is on it. -->
     <Style Selector="Button.row">
@@ -71,6 +79,22 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
+    <!-- Rows in a rounded card, in from the screen's edges: the first page's hardware and a
+         hardware's boards (owner's choice, 2026-12-15). No line under the last row: the card's
+         edge ends it. -->
+    <Style Selector="Border.listCard">
+        <Setter Property="Margin" Value="16,0" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Background" Value="{DynamicResource Card_Bg}" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.listCard ContentPresenter:nth-last-child(1) > Button.row">
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.listCard > Button.row">
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
     <!-- A row inside a panel that has its own margins: no padding at the sides. -->
     <Style Selector="Button.row.compact">
         <Setter Property="Padding" Value="0,10" />
@@ -97,6 +121,17 @@
         <Setter Property="Margin" Value="0,16,0,4" />
     </Style>
 
+    <!-- A section's heading on Settings and About: it stands out from the words under it, with more
+         room above each section (owner requests, 2026-12-15: Settings' headings looked "a little
+         too much like normal text in a sentence", and About's to match) - larger, bold and in the
+         text's own colour, as the desktop's Configuration tab heads its sections. -->
+    <Style Selector="TextBlock.heading">
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+        <Setter Property="Margin" Value="0,28,0,6" />
+    </Style>
+
     <!-- Side-by-side choices (PAL and NTSC): the chosen one in its region's colours, set where
          they are shown (ComponentPanelView), as the desktop's region buttons are. -->
     <Style Selector="Button.choice">
@@ -113,7 +148,7 @@
         <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
     </Style>
 
-    <!-- A text box (the feedback sheet's) in the desktop's form colours, and the same when touched
+    <!-- A text box (the feedback page's) in the desktop's form colours, and the same when touched
          or typed in - as the desktop's App.axaml has it. -->
     <Style Selector="TextBox">
         <Setter Property="Background" Value="{DynamicResource Form_Bg}" />
@@ -137,18 +172,13 @@
         <Setter Property="Foreground" Value="{DynamicResource Form_Fg}" />
     </Style>
 
-    <!-- A button in the page's top bar: no fill of its own. -->
+    <!-- A button in the page's top bar ("Clear"): no fill of its own. -->
     <Style Selector="Button.bar">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="10" />
     </Style>
     <Style Selector="Button.bar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent" />
-    </Style>
-    <!-- Greyed when it cannot be used (the feedback sheet's Send with nothing written), without the
-         grey box the theme puts behind a disabled button. -->
-    <Style Selector="Button.bar:disabled /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
     </Style>
     <!-- Dimmed while pressed, as an iPhone's bar buttons are, not filled: "Clear" takes the bar's
@@ -158,6 +188,25 @@
     </Style>
     <Style Selector="Button.bar:pressed">
         <Setter Property="Opacity" Value="0.5" />
+    </Style>
+
+    <!-- The desktop's "Accept" button (its Button.Accept - the Feedback tab's "Send feedback"): white
+         on its green, a shade deeper while a finger is on it; greyed by the theme when it cannot
+         be used. -->
+    <Style Selector="Button.accept">
+        <Setter Property="Background" Value="{DynamicResource Button_Ok_Bg}" />
+        <Setter Property="Foreground" Value="{DynamicResource Button_Ok_Fg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Button_Ok_Border}" />
+    </Style>
+    <Style Selector="Button.accept:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Button_Ok_Hover_Bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Button_Ok_Border}" />
+        <Setter Property="Foreground" Value="{DynamicResource Button_Ok_Fg}" />
+    </Style>
+    <Style Selector="Button.accept:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Button_Ok_Pressed_Bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Button_Ok_Border}" />
+        <Setter Property="Foreground" Value="{DynamicResource Button_Ok_Fg}" />
     </Style>
 
     <!-- A note over a picture (the traced nets, a picture still coming): the desktop's bar over

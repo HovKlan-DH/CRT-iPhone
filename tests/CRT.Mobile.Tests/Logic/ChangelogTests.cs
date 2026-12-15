@@ -76,6 +76,41 @@ public sealed class ChangelogTests
         Assert.Equal("Due to breaking changes, update now.", note.Text);
     }
 
+    // As on GitHub, only a quote's first line can make it an alert; a kind GitHub does not have is
+    // a note.
+    [Fact]
+    public void Only_a_quotes_first_line_makes_it_an_alert_and_a_kind_unknown_is_a_note()
+    {
+        ChangelogLine plain = Assert.Single(Changelog.Read("> Read this.\n> [!WARNING]\n"));
+        ChangelogLine twice = Assert.Single(Changelog.Read("> [!TIP]\n> [!WARNING]\n"));
+
+        Assert.Null(plain.Alert);
+        Assert.Equal("Read this. [!WARNING]", plain.Text);
+        Assert.Equal("Tip", twice.Alert);
+        Assert.Equal("[!WARNING]", twice.Text);
+        Assert.Equal("Note", Assert.Single(Changelog.Read("> [!DANGER]\n> Mind it.\n")).Alert);
+    }
+
+    [Fact]
+    public void A_quotes_empty_lines_add_nothing_and_a_quote_of_only_those_is_no_line()
+    {
+        Assert.Equal("a b", Assert.Single(Changelog.Read("> a\n>\n> b\n")).Text);
+        Assert.Empty(Changelog.Read(">\n>\n"));
+    }
+
+    [Fact]
+    public void Two_bold_marks_with_nothing_between_are_only_text()
+    {
+        Assert.Equal([new ChangelogSpan("Fixed a****b.")], Assert.Single(Changelog.Read("Fixed a****b.")).Spans);
+    }
+
+    [Fact]
+    public void A_changelog_with_no_version_has_none_and_a_line_with_no_link_opens_nothing()
+    {
+        Assert.Null(Changelog.TopVersion("# Changelog\n\n- Nothing yet.\n"));
+        Assert.Null(Assert.Single(Changelog.Read("- No link here.")).Url);
+    }
+
     [Fact]
     public void The_desktops_changelog_reads_whole_when_it_is_beside_this_repository()
     {

@@ -143,6 +143,69 @@ public sealed class CacheCleanupTests : IDisposable
         Assert.False(File.Exists(this.PathOf(downloading)));
     }
 
+    // On the phone, a run keeps what was written in the 5 minutes before it.
+    [Fact]
+    public void The_phones_run_keeps_what_was_written_in_the_last_five_minutes()
+    {
+        string recent = DataTree.StoredFilePath(CacheCleanupTests.OrphanSha256, "recent.png");
+        string older = DataTree.StoredFilePath(CacheCleanupTests.OrphanSha256, "older.pdf");
+        this.Write(recent, "written a minute ago");
+        this.Write(older, "written six minutes ago");
+        File.SetLastWriteTimeUtc(this.PathOf(recent), DateTime.UtcNow.AddMinutes(-1));
+        File.SetLastWriteTimeUtc(this.PathOf(older), DateTime.UtcNow.AddMinutes(-6));
+
+        Assert.Equal(1, CacheCleanup.Run(this.cache.Path).Files);
+        Assert.True(File.Exists(this.PathOf(recent)));
+        Assert.False(File.Exists(this.PathOf(older)));
+    }
+
+    // "Written from then on" includes then - a file or a folder alike.
+    [Fact]
+    public void A_file_or_folder_written_the_moment_the_run_began_is_kept()
+    {
+        DateTime yesterday = DateTime.UtcNow.AddDays(-1);
+        var runBegan = new DateTime(yesterday.Ticks - (yesterday.Ticks % TimeSpan.TicksPerSecond), DateTimeKind.Utc);
+        string orphan = DataTree.StoredFilePath(CacheCleanupTests.OrphanSha256, "old.png");
+        string folder = this.PathOf("boards/made then");
+        this.Write(orphan, "an orphan");
+        File.SetLastWriteTimeUtc(this.PathOf(orphan), runBegan);
+        Directory.CreateDirectory(folder);
+        Directory.SetCreationTimeUtc(folder, runBegan);
+        Assert.Equal(runBegan, File.GetLastWriteTimeUtc(this.PathOf(orphan)));
+        Assert.Equal(runBegan, Directory.GetCreationTimeUtc(folder));
+
+        Assert.Equal(0, CacheCleanup.Run(this.cache.Path, runBegan).Files);
+        Assert.True(File.Exists(this.PathOf(orphan)));
+        Assert.True(Directory.Exists(folder));
+    }
+
+    // An empty folder made since the run began is one a download is about to write into.
+    [Fact]
+    public void An_empty_folder_made_since_the_run_began_is_kept_until_the_next()
+    {
+        string folder = this.PathOf("boards/a download is about to write here");
+        Directory.CreateDirectory(folder);
+
+        CacheCleanup.Run(this.cache.Path, DateTime.UtcNow.AddMinutes(-1));
+        Assert.True(Directory.Exists(folder));
+
+        CacheCleanup.Run(this.cache.Path, CacheCleanupTests.AfterEverything);
+        Assert.False(Directory.Exists(folder));
+    }
+
+    // Every folder a deleted file leaves empty goes, the deepest first - a folder is only empty
+    // once the one inside it has gone.
+    [Fact]
+    public void Folders_left_empty_go_from_the_deepest_up()
+    {
+        this.Write("boards/gone/deeper/deepest/board.json", "a file no list names");
+
+        Assert.Equal(1, CacheCleanup.Run(this.cache.Path, CacheCleanupTests.AfterEverything).Files);
+
+        Assert.False(Directory.Exists(this.PathOf("boards/gone")));
+        Assert.True(Directory.Exists(this.PathOf("boards")));
+    }
+
     [Fact]
     public void A_phone_with_no_data_yet_has_nothing_to_clean()
     {

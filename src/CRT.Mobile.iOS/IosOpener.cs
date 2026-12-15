@@ -12,7 +12,8 @@ namespace CRT.Mobile.iOS;
 // ###########################################################################################
 internal sealed class IosOpener : IPlatformOpener
 {
-    // The preview's data source, held here: iOS keeps only a weak reference to it.
+    // The preview's data source and delegate, held here: iOS keeps only weak references to them.
+    private readonly Closing closing = new();
     private OneFile? showing;
 
     public Task<bool> OpenFileAsync(string path, string title)
@@ -21,7 +22,7 @@ internal sealed class IosOpener : IPlatformOpener
             return Task.FromResult(false);
 
         this.showing = new OneFile(new PreviewItem(path, title));
-        top.PresentViewController(new QLPreviewController { DataSource = this.showing }, animated: true, completionHandler: null);
+        top.PresentViewController(new QLPreviewController { DataSource = this.showing, Delegate = this.closing }, animated: true, completionHandler: null);
         return Task.FromResult(true);
     }
 
@@ -53,6 +54,12 @@ internal sealed class IosOpener : IPlatformOpener
         public override NSUrl PreviewItemUrl => NSUrl.FromFilename(path);
 
         public override string PreviewItemTitle => title;
+    }
+
+    // Closed: "Keep screen on" said again - a video shown in it sets the Auto-Lock back (IosAutoLock).
+    private sealed class Closing : QLPreviewControllerDelegate
+    {
+        public override void DidDismiss(QLPreviewController controller) => IosAutoLock.Again();
     }
 
     private sealed class OneFile(PreviewItem item) : QLPreviewControllerDataSource

@@ -102,6 +102,21 @@ public sealed class ZoomViewTests
         Assert.Equal(middle.Y, after.Y, precision: 6);
     }
 
+    // Turned while zoomed in at the picture's right edge, what was in the middle would leave a gap
+    // at the wider screen's right: the picture goes to that edge instead.
+    [Fact]
+    public void Turning_the_phone_at_the_pictures_edge_leaves_no_gap_there()
+    {
+        ZoomView view = ZoomViewTests.Upright();
+        view.ZoomAt(new Point(200, 400), 5);
+        view.PanTo(new Vector(-100000, view.Offset.Y));
+        Assert.Equal(400 - (6000 * view.Scale), view.Offset.X, precision: 6);
+
+        view.SetViewport(new Size(800, 400));
+
+        Assert.Equal(800 - (6000 * view.Scale), view.Offset.X, precision: 6);
+    }
+
     // A chosen component brought to the middle, at the zoom it is at (owner request, 2026-12-11) -
     // or as near as the picture's edges let it come.
     [Fact]
@@ -117,5 +132,142 @@ public sealed class ZoomViewTests
 
         // Where a glide aims: already at the edge, so it slows into a place it stays.
         Assert.Equal(new Vector(0, 0), view.OffsetCentring(new Point(100, 100)));
+    }
+
+    // *** SIDEWAYS, A FIFTH OF THE WIDTH WAS BLANK (owner report, 2026-12-13). *** The 250407
+    // board's Top (replica), 5000 x 2757, on an iPhone 17 Pro Max turned sideways (956 x 440):
+    // fitted whole it was 798 wide; filling the width, the middle of its height is in view.
+    [Fact]
+    public void Sideways_a_wide_picture_fills_the_width_the_middle_of_its_height_in_view()
+    {
+        ZoomView view = ZoomViewTests.Sideways(new Size(5000, 2757));
+        Assert.Equal(440.0 / 2757, view.Scale, precision: 9);
+
+        view.FillsWidth = true;
+
+        Assert.Equal(956.0 / 5000, view.Scale, precision: 9);
+        Assert.True(view.IsFitted);
+        Assert.Equal(0, view.Offset.X, precision: 6);
+        Assert.Equal((440 - (2757 * view.Scale)) / 2, view.Offset.Y, precision: 6);
+    }
+
+    // Pinched out, it is still shown whole; a double tap's way back out fills the width again.
+    [Fact]
+    public void Sideways_a_picture_filling_the_width_still_zooms_out_to_the_whole()
+    {
+        ZoomView view = ZoomViewTests.Sideways(new Size(5000, 2757));
+        view.FillsWidth = true;
+
+        view.ZoomAt(new Point(478, 220), 0.5);
+        Assert.Equal(440.0 / 2757, view.Scale, precision: 9);
+        Assert.True(view.IsFitted);
+
+        view.Fit();
+        Assert.Equal(956.0 / 5000, view.Scale, precision: 9);
+    }
+
+    // Pinched out to the whole, it stays whole when the viewport changes - the status bar coming
+    // back after the turn - and does not jump back to filling the width; filling it, it fills it.
+    [Fact]
+    public void Sideways_a_picture_pinched_out_to_the_whole_stays_whole_in_a_new_viewport()
+    {
+        ZoomView whole = ZoomViewTests.Sideways(new Size(5000, 2757));
+        whole.FillsWidth = true;
+        whole.ZoomAt(new Point(478, 220), 0.5);
+
+        whole.SetViewport(new Size(956, 400));
+
+        double scale = 400.0 / 2757;
+        Assert.Equal(scale, whole.Scale, precision: 9);
+        Assert.Equal((956 - (5000 * scale)) / 2, whole.Offset.X, precision: 6);
+        Assert.Equal(0, whole.Offset.Y, precision: 6);
+
+        ZoomView filling = ZoomViewTests.Sideways(new Size(5000, 2757));
+        filling.FillsWidth = true;
+
+        filling.SetViewport(new Size(956, 400));
+
+        Assert.Equal(956.0 / 5000, filling.Scale, precision: 9);
+    }
+
+    // Filling the width and moved up to its top rows, it stays at its top rows when the viewport
+    // changes - the status row over the picture come or gone - rather than going back to the
+    // middle of its height; pinched part of the way out, it keeps that zoom.
+    [Fact]
+    public void Sideways_a_new_viewport_keeps_what_is_in_the_middle_of_the_screen()
+    {
+        ZoomView top = ZoomViewTests.Sideways(new Size(5000, 2757));
+        top.FillsWidth = true;
+        top.PanBy(new Vector(0, 1000));
+        Assert.Equal(0, top.Offset.Y, precision: 6);
+
+        top.SetViewport(new Size(956, 400));
+
+        Assert.Equal(956.0 / 5000, top.Scale, precision: 9);
+        Assert.Equal(-20, top.Offset.Y, precision: 6);
+
+        ZoomView between = ZoomViewTests.Sideways(new Size(5000, 2757));
+        between.FillsWidth = true;
+        between.ZoomAt(new Point(478, 220), 0.9);
+        double scale = between.Scale;
+        Assert.InRange(scale, (440.0 / 2757) * 1.01, (956.0 / 5000) * 0.99);
+
+        between.SetViewport(new Size(956, 400));
+
+        Assert.Equal(scale, between.Scale, precision: 9);
+    }
+
+    // A picture filling the width would leave less than two thirds of its height in view: whole.
+    [Fact]
+    public void Sideways_a_tall_picture_is_still_shown_whole()
+    {
+        ZoomView view = ZoomViewTests.Sideways(new Size(3000, 2400));
+
+        view.FillsWidth = true;
+
+        Assert.Equal(440.0 / 2400, view.Scale, precision: 9);
+    }
+
+    // Exactly two thirds of its height in view is enough: 300 x 100 across 900 is 300 high, 200 seen.
+    [Fact]
+    public void Sideways_a_picture_with_two_thirds_of_its_height_in_view_fills_the_width()
+    {
+        var view = new ZoomView();
+        view.SetViewport(new Size(900, 200));
+        view.SetImage(new Size(300, 100));
+
+        view.FillsWidth = true;
+
+        Assert.Equal(3, view.Scale, precision: 9);
+    }
+
+    // Upright again, a fitted picture is whole again; one zoomed in keeps its zoom.
+    [Fact]
+    public void Upright_again_a_fitted_picture_is_whole_and_a_zoomed_one_keeps_its_zoom()
+    {
+        ZoomView fitted = ZoomViewTests.Sideways(new Size(5000, 2757));
+        fitted.FillsWidth = true;
+
+        fitted.FillsWidth = false;
+        fitted.SetViewport(new Size(440, 956));
+
+        Assert.Equal(440.0 / 5000, fitted.Scale, precision: 9);
+
+        ZoomView zoomed = ZoomViewTests.Sideways(new Size(5000, 2757));
+        zoomed.FillsWidth = true;
+        zoomed.ZoomAt(new Point(478, 220), 3);
+        double scale = zoomed.Scale;
+
+        zoomed.FillsWidth = false;
+
+        Assert.Equal(scale, zoomed.Scale, precision: 9);
+    }
+
+    private static ZoomView Sideways(Size picture)
+    {
+        var view = new ZoomView();
+        view.SetViewport(new Size(956, 440));
+        view.SetImage(picture);
+        return view;
     }
 }

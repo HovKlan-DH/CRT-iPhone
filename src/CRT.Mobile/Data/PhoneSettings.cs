@@ -9,7 +9,7 @@ namespace CRT.Mobile.Data;
 // region (PAL or NTSC) last chosen on each board (owner request, 2026-12-11) - a board never set
 // starts in the one last chosen on any - what the Settings page chooses: the theme, whether a
 // tap clicks or vibrates, whether data updates wait for Wi-Fi, and whether usage statistics are
-// sent - the email address feedback
+// sent - whether the screen stays on while a schematic is open, the email address feedback
 // was last sent with, and the day of the last check-in (with that day's number until the server
 // answers it). One small file in the app's own folder - not the cache, which the phone may empty.
 //
@@ -44,6 +44,7 @@ public sealed class PhoneSettings
         this.TapSound = saved.TapSound ?? false;
         this.TapVibration = saved.TapVibration ?? false;
         this.UpdatesOnWifiOnly = saved.UpdatesOnWifiOnly ?? false;
+        this.KeepScreenOn = saved.KeepScreenOn ?? false;
         this.FeedbackEmail = saved.FeedbackEmail?.Trim() ?? string.Empty;
         this.SendUsage = saved.SendUsage ?? true;
         this.LastCheckInDay = saved.LastCheckInDay;
@@ -87,8 +88,19 @@ public sealed class PhoneSettings
     // small, and a board's own data is what a repair should see.
     public bool UpdatesOnWifiOnly { get; set; }
 
+    // The screen kept on while a schematic is open, and what is opened from it - the toggle over
+    // the schematic (owner request, 2026-12-15; MainView.KeepsScreenOn). Off at first: the
+    // phone's own Auto-Lock is what someone chose.
+    public bool KeepScreenOn { get; set; }
+
     // The address feedback was last sent with (FeedbackViewModel) - empty when none was given.
     public string FeedbackEmail { get; set; } = string.Empty;
+
+    // Feedback written and not sent when its page was left - by the back arrow, a tap on the bar
+    // beside it or the swipe from the edge - written in again when the page is opened again.
+    // Kept while the app runs only, never in the file: what someone wrote but did not send is not
+    // stored on the phone.
+    public (string Email, string Text)? FeedbackDraft { get; set; }
 
     // Whether usage statistics are sent (UsageReporter): on until turned off in Settings (owner
     // decision, 2026-12-11). Turned off, the day number goes too: nothing is sent to need it.
@@ -240,6 +252,7 @@ public sealed class PhoneSettings
                 TapSound = this.TapSound,
                 TapVibration = this.TapVibration,
                 UpdatesOnWifiOnly = this.UpdatesOnWifiOnly,
+                KeepScreenOn = this.KeepScreenOn,
                 FeedbackEmail = this.FeedbackEmail,
                 SendUsage = this.SendUsage,
                 LastCheckInDay = this.LastCheckInDay,
@@ -267,6 +280,7 @@ internal sealed class SettingsFile
     [JsonPropertyName("tapSound")] public bool? TapSound { get; set; }
     [JsonPropertyName("tapVibration")] public bool? TapVibration { get; set; }
     [JsonPropertyName("updatesOnWifiOnly")] public bool? UpdatesOnWifiOnly { get; set; }
+    [JsonPropertyName("keepScreenOn")] public bool? KeepScreenOn { get; set; }
     [JsonPropertyName("feedbackEmail")] public string? FeedbackEmail { get; set; }
     [JsonPropertyName("sendUsage")] public bool? SendUsage { get; set; }
 

@@ -50,6 +50,12 @@ internal static class Fixtures
         }
         """;
 
+    // The main file with a hardware put first, as one published later would be.
+    public static string MainJsonWithVic20() => Fixtures.MainJson().Replace(
+        "\"boards\": [",
+        "\"boards\": [ {\"boardId\":\"Commodore/VIC-20/250403\",\"hardwareName\":\"VIC-20\",\"boardName\":\"250403\",\"hardwareNotes\":\"\"},",
+        StringComparison.Ordinal);
+
     public static string BoardJson(int formatVersion = 1) => $$"""
         {
           "formatVersion": {{formatVersion}},

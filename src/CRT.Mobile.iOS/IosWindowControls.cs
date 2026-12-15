@@ -7,17 +7,25 @@ namespace CRT.Mobile.iOS;
 // in points (CRT.Mobile's Views/WindowControls.cs): UIKit's safe area adapted to the window's
 // corners, less the plain safe area. iPadOS 26 and later; 0 before, and on an iPhone, which has
 // no window controls. Asked on the UI thread, which on iOS is UIKit's main thread.
+//
+// *** AN IPAD ONLY (2026-12-14). *** An iPhone's rounded screen corners adapt the safe area too:
+// upright, an iPhone 17 Pro Max's was 18 pt in at the left, which pushed every bar's title and back
+// arrow 18 pt right. The app is for the iPhone alone (Info.plist's UIDeviceFamily), so on an iPad
+// it runs as an iPhone app too, and the interface idiom says "phone" there as well: the model names
+// the device itself.
 // ###########################################################################################
 internal static class IosWindowControls
 {
     public static double Width()
     {
-        if (!OperatingSystem.IsIOSVersionAtLeast(26) || IosWindowControls.AppView() is not { } view)
+        if (!OperatingSystem.IsIOSVersionAtLeast(26) || !IosWindowControls.OnAnIPad() || IosWindowControls.AppView() is not { } view)
             return 0;
 
         UIEdgeInsets adapted = view.GetEdgeInsets(UIViewLayoutRegion.CreateSafeAreaLayoutRegion(UIViewLayoutRegionAdaptivityAxis.Horizontal));
         return Math.Max(0, (double)(adapted.Left - view.SafeAreaInsets.Left));
     }
+
+    private static bool OnAnIPad() => UIDevice.CurrentDevice.Model.StartsWith("iPad", StringComparison.Ordinal);
 
     // The view Avalonia draws the app in: its window's root view. The scene in front first, and only
     // windows at the normal level - a keyboard's window sits above the app's, with insets that are

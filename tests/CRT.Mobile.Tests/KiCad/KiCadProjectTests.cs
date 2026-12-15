@@ -37,6 +37,93 @@ public sealed class KiCadProjectTests : IDisposable
             KiCadProject.FilesOf(board));
     }
 
+    // A project file's sheet is read right after it, before files whose names sort between the
+    // two; without a project file of its stem, a sheet is read in its name's turn.
+    [Fact]
+    public void A_project_files_sheet_is_read_right_after_it()
+    {
+        var board = new BoardFile();
+        board.Files.AddRange(new[]
+        {
+            "KiCad data/b.kicad_pro",
+            "KiCad data/b.kicad_sch",
+            "KiCad data/b.kicad_pro.old.kicad_sch",
+            "KiCad data/c.kicad_pcb",
+            "KiCad data/c.kicad_q.kicad_sch",
+            "KiCad data/c.kicad_sch",
+        }.Select(name => new StoredFileRow { Name = name }));
+
+        Assert.Equal(
+            [
+                "KiCad data/b.kicad_sch", "KiCad data/b.kicad_pro.old.kicad_sch",
+                "KiCad data/c.kicad_pcb", "KiCad data/c.kicad_q.kicad_sch", "KiCad data/c.kicad_sch",
+            ],
+            KiCadProject.FilesOf(board));
+    }
+
+    // A file that cannot be read - gone, or nested past the limit - is left out, the rest read.
+    [Fact]
+    public void A_file_that_cannot_be_read_is_left_out_and_the_rest_are_read()
+    {
+        string deep = Path.Combine(this.folder.Path, "deep.kicad_sch");
+        File.WriteAllText(deep, new string('(', SExpression.MaximumDepth + 1) + "kicad_sch" + new string(')', SExpression.MaximumDepth + 1));
+
+        List<(string Name, string Path)> files = KiCadFixtures.WriteProject(this.folder.Path);
+        files.Insert(0, ("KiCad data/gone.kicad_pcb", Path.Combine(this.folder.Path, "gone.kicad_pcb")));
+        files.Add(("KiCad data/deep.kicad_sch", deep));
+
+        Assert.Equal(
+            ["board - PCB Top", "board - PCB Bottom", "main", "Child sheet"],
+            KiCadProject.Load(files).Views.Select(v => v.DisplayName));
+    }
+
+    // Cancelled, the loading stops before its first file - even one with nothing in it to read.
+    [Fact]
+    public void A_load_cancelled_stops_before_its_first_file()
+    {
+        string empty = Path.Combine(this.folder.Path, "empty.kicad_pcb");
+        File.WriteAllText(empty, string.Empty);
+
+        Assert.Throws<OperationCanceledException>(() => KiCadProject.Load([("KiCad data/empty.kicad_pcb", empty)], new CancellationToken(canceled: true)));
+    }
+
+    // A child named before its parent is still read after it, by the name the parent gives it;
+    // sheets that are only each other's children are read too, from the first by name.
+    [Fact]
+    public void Sheets_are_read_parent_first_and_sheets_only_each_others_children_too()
+    {
+        List<(string Name, string Path)> files = this.Write(
+            ("KiCad data/a_child.kicad_sch", KiCadProjectTests.SheetNaming(null, null)),
+            ("KiCad data/main.kicad_sch", KiCadProjectTests.SheetNaming("Child sheet", "a_child.kicad_sch")),
+            ("KiCad data/x.kicad_sch", KiCadProjectTests.SheetNaming("Y sheet", "y.kicad_sch")),
+            ("KiCad data/y.kicad_sch", KiCadProjectTests.SheetNaming("X sheet", "x.kicad_sch")));
+
+        Assert.Equal(["main", "Child sheet", "x", "Y sheet"], KiCadProject.Load(files).Views.Select(v => v.DisplayName));
+    }
+
+    // A picture without a name shows no view, whatever its cadName; a project of sheets alone
+    // has no board sides, and its components no nets.
+    [Fact]
+    public void A_picture_without_a_name_or_a_project_without_a_pcb_shows_no_board_view()
+    {
+        Assert.Null(KiCadFixtures.LoadProject(this.folder.Path).ViewFor(" ", "main"));
+
+        KiCadProject sheets = KiCadProject.Load(this.Write(("KiCad data/main.kicad_sch", KiCadProjectTests.SheetNaming(null, null))));
+
+        Assert.Equal("main", Assert.Single(sheets.Views).DisplayName);
+        Assert.Null(sheets.ViewFor("Top (replica)", null));
+        Assert.Null(sheets.ViewFor("Bottom (replica)", null));
+        Assert.Empty(sheets.NetsOf(new HashSet<string>(["U1"])));
+    }
+
+    // A board's bottom side shows its bottom copper over its top's; the top the other way round.
+    [Fact]
+    public void A_sides_copper_is_its_own_layer_over_the_other()
+    {
+        Assert.Equal(("F.Cu", "B.Cu"), (new KiCadView(ViewKind.PcbTop, "", 0).Layer, new KiCadView(ViewKind.PcbTop, "", 0).OtherLayer));
+        Assert.Equal(("B.Cu", "F.Cu"), (new KiCadView(ViewKind.PcbBottom, "", 0).Layer, new KiCadView(ViewKind.PcbBottom, "", 0).OtherLayer));
+    }
+
     // A PCB is two views; a root sheet is named by its file, a child by its parent's name for it.
     [Fact]
     public void A_pcb_is_its_two_sides_and_a_child_sheet_takes_the_name_its_parent_gives_it()
@@ -79,6 +166,7 @@ public sealed class KiCadProjectTests : IDisposable
     [InlineData("Board layout", "", true, true)]
     [InlineData("Anything", "board - PCB Bottom", false, true)]
     [InlineData("board - PCB Top", "", false, true)]
+    [InlineData("board - PCB Bottom", "", false, true)]
     [InlineData("main", "", false, true)]
     [InlineData("Top (replica)", "", false, true)]
     [InlineData("Schematics #2 of 2", "", false, true)]
@@ -103,6 +191,7 @@ public sealed class KiCadProjectTests : IDisposable
     [InlineData("KiCad data/main.kicad_sch", "../../../etc/passwd", null)]
     [InlineData("KiCad data/main.kicad_sch", "//server/share/x.kicad_sch", null)]
     [InlineData("KiCad data/main.kicad_sch", "", null)]
+    [InlineData("KiCad data/main.kicad_sch", "./Pages//child.kicad_sch", "KiCad data/Pages/child.kicad_sch")]
     public void A_child_sheet_is_followed_only_to_another_of_the_boards_sheets(string parent, string sheetFile, string? child)
     {
         var roots = new Dictionary<string, SNode>(StringComparer.OrdinalIgnoreCase)
@@ -150,10 +239,41 @@ public sealed class KiCadProjectTests : IDisposable
     [Theory]
     [InlineData("Schematics #1 of 2", 1)]
     [InlineData("Page #12 of 20", 12)]
+    [InlineData("#1 of 2", 1)]
     [InlineData("Schematics 1 of 2", null)]
     [InlineData("#0 of 2", null)]
     public void A_pages_number_is_read_from_its_name(string name, int? page)
     {
         Assert.Equal(page, KiCadProject.PageOrdinalOf(name));
     }
+
+    // "#n of m" is a sheet: a board with a PCB and no sheet has none to show.
+    [Fact]
+    public void A_page_number_may_show_a_view_only_with_a_sheet_among_the_files()
+    {
+        var board = new BoardFile();
+        var schematic = new SchematicRow { Name = "Schematics #1 of 1" };
+
+        Assert.False(KiCadProject.MayShowView(board, schematic, ["KiCad data/board.kicad_pcb"]));
+        Assert.True(KiCadProject.MayShowView(board, schematic, ["KiCad data/main.kicad_sch"]));
+    }
+
+    // A sheet with one child sheet, or none when `childName` is null.
+    private static string SheetNaming(string? childName, string? childFile) => childName is null
+        ? "(kicad_sch (version 20230121) (generator eeschema))"
+        : $"""
+            (kicad_sch (version 20230121) (generator eeschema)
+              (sheet (at 200 200) (size 20 20)
+                (property "Sheetname" "{childName}")
+                (property "Sheetfile" "{childFile}")))
+            """;
+
+    // The files written into the test's folder, each with where it is.
+    private List<(string Name, string Path)> Write(params (string Name, string Text)[] files) =>
+        files.Select(file =>
+        {
+            string path = Path.Combine(this.folder.Path, file.Name.Replace('/', '_'));
+            File.WriteAllText(path, file.Text);
+            return (file.Name, path);
+        }).ToList();
 }

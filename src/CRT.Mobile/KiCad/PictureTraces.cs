@@ -264,7 +264,7 @@ internal sealed class PictureTraces
         double.IsFinite(degrees) ? (calibration.MirrorX ^ calibration.MirrorY ? degrees : -degrees) : 0.0;
 
     // rect, roundrect and trapezoid as rectangles; circle, oval and the rest as ellipses.
-    private static bool IsRectangular(string? shape) =>
+    internal static bool IsRectangular(string? shape) =>
         (shape?.Trim() ?? string.Empty) is var s &&
         (string.Equals(s, "rect", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(s, "roundrect", StringComparison.OrdinalIgnoreCase) ||

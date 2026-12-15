@@ -4,28 +4,18 @@
              x:Class="CRT.Mobile.Views.FeedbackPage"
              x:DataType="vm:FeedbackViewModel"
              Header="{Binding}">
-    <!-- A sheet over the app (MainView.OpenSheetAsync), which has no navigation bar of its own:
-         its own row at the top instead - Cancel, its title, Send - as an iPhone writes a mail.
-         What is typed sits at the top, above where the keyboard comes up. On an iPad, the row
-         starts right of the window's controls (WindowControlsPadding, MainView). -->
-    <Grid RowDefinitions="Auto,*">
-        <Border Background="{DynamicResource NavigationBarBackground}" BorderBrush="{DynamicResource Panel_Border}" BorderThickness="0,0,0,1"
-                Padding="{DynamicResource WindowControlsPadding}">
-            <Grid ColumnDefinitions="*,Auto,*" Height="48" Margin="4,0">
-                <Button x:Name="CancelButton" Classes="bar" Content="Cancel" HorizontalAlignment="Left"
-                        Command="{Binding CloseCommand}" IsVisible="{Binding !IsSent}" />
-                <TextBlock Grid.Column="1" Text="Feedback" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <Button x:Name="SendButton" Grid.Column="2" Classes="bar" Content="Send" FontWeight="SemiBold" HorizontalAlignment="Right"
-                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                        Command="{Binding SendCommand}" IsVisible="{Binding !IsSent}" />
-                <Button x:Name="DoneButton" Grid.Column="2" Classes="bar" Content="Done" FontWeight="SemiBold" HorizontalAlignment="Right"
-                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                        Command="{Binding CloseCommand}" IsVisible="{Binding IsSent}" />
-            </Grid>
-        </Border>
+    <!-- A page pushed from Settings as About is, under the same bar: its title, and the back arrow
+         - which also stops a send still going, as the page leaving disposes its model (owner
+         request, 2026-12-14: "identical to the About, so it has that same header"; it was a sheet
+         sliding up, with Cancel and Send in a row of its own). Send is a button in the page, under
+         what is written, as on the desktop's Feedback tab.
 
-        <ScrollViewer Grid.Row="1">
-            <StackPanel Margin="16,12,16,24" Spacing="4">
+         The keyboard comes up over the page's lower part, and on a small iPhone over Send: the
+         page is made as short as what the keyboard leaves (InputPaneAwareDecorator), so Send can
+         be scrolled to. -->
+    <InputPaneAwareDecorator Behavior="Resize">
+        <ScrollViewer>
+            <StackPanel Margin="16,16,16,24" Spacing="4">
                 <StackPanel Spacing="4" IsVisible="{Binding !IsSent}">
                     <TextBlock Classes="rowDetail" FontSize="12" Text="Your email address - optional, but needed for a reply" />
                     <TextBox x:Name="EmailBox" Text="{Binding Email}" PlaceholderText="your.email@example.com"
@@ -38,13 +28,19 @@
                              PlaceholderText="A problem, a wish or a question - about the app or its data."
                              IsEnabled="{Binding !IsSending}" />
 
+                    <!-- The desktop's "Send feedback" button: its green "Accept" button at the right,
+                         here as tall as a finger needs. Greyed until something is written. -->
+                    <Button x:Name="SendButton" Classes="accept" Content="Send feedback" HorizontalAlignment="Right"
+                            MinHeight="44" Padding="20,0" VerticalContentAlignment="Center" Margin="0,8,0,0"
+                            Command="{Binding SendCommand}" />
+
                     <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsSending}" Margin="0,8,0,0" />
                     <TextBlock Foreground="{DynamicResource Text_Fail_Fg}" TextWrapping="Wrap" Margin="0,8,0,0"
                                Text="{Binding SendProblem}"
                                IsVisible="{Binding SendProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
-                    <TextBlock Classes="rowDetail" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                               Text="Sent by email to the developer of Classic Repair Toolbox, with the app's version - nothing else. Your address is kept on this phone for next time." />
+                    <!-- No note of what is sent under the form (owner request, 2026-12-15): Apple asks
+                         for none, and About's privacy note and the website's privacy policy say it. -->
                 </StackPanel>
 
                 <StackPanel Spacing="6" IsVisible="{Binding IsSent}" Margin="0,24,0,0">
@@ -54,5 +50,5 @@
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
-    </Grid>
+    </InputPaneAwareDecorator>
 </ContentPage>

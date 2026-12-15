@@ -30,6 +30,10 @@ internal sealed class FakeServer : HttpMessageHandler
     // gone quiet without being closed.
     public bool StallsMidBody { get; set; }
 
+    // While set, as the real server's Apache with its answers compressed: the ETag sent has
+    // "-gzip" added, and only the tag without it matches when it comes back.
+    public bool AddsGzipToTags { get; set; }
+
     public void Put(string treePath, string body, string? etag = null) => this.Put(treePath, Encoding.UTF8.GetBytes(body), etag);
 
     public void Put(string treePath, byte[] body, string? etag = null) =>
@@ -68,7 +72,7 @@ internal sealed class FakeServer : HttpMessageHandler
         };
 
         if (file.ETag is { } tag)
-            response.Headers.ETag = new EntityTagHeaderValue(tag);
+            response.Headers.ETag = new EntityTagHeaderValue(this.AddsGzipToTags ? tag[..^1] + "-gzip\"" : tag);
 
         return response;
     }

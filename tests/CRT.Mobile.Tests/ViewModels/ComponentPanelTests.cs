@@ -65,6 +65,19 @@ public sealed class ComponentPanelTests : IDisposable
         Assert.Equal("U19 | Video chip | 6567", next.Title);
     }
 
+    // Kept in the settings file at once - iOS may end a suspended app without a word.
+    [Fact]
+    public void The_region_chosen_is_still_chosen_when_the_app_starts_again()
+    {
+        string path = Path.Combine(this.cache.Path, "settings.json");
+        BoardFile board = Fixtures.Board();
+        using var panel = new ComponentPanel(this.server.ClientCachingIn(this.cache.Path), this.navigator, PhoneSettings.Load(path), board, Fixtures.BoardTitle, "U7");
+
+        panel.Regions.Single(r => r.Name == "NTSC").ChooseCommand.Execute(null);
+
+        Assert.Equal("NTSC", PhoneSettings.Load(path).RegionFor(board.BoardId));
+    }
+
     // Each board keeps its own (owner request, 2026-12-11); a board never set opens in the
     // region chosen last on any.
     [Fact]

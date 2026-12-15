@@ -26,6 +26,8 @@ public sealed class HighlightStyleTests
     [InlineData("30%", 0.30)]
     [InlineData("0.3", 0.30)]
     [InlineData("30", 0.30)]
+    [InlineData("1", 1.00)]
+    [InlineData("1%", 0.01)]
     [InlineData(" 100 % ", 1.00)]
     [InlineData("150%", 1.00)]
     [InlineData("-5", 0.00)]

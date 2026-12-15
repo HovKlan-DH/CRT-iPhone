@@ -7,10 +7,6 @@ internal sealed class RecordingNavigator : INavigator
 {
     public List<PageViewModel> Pages { get; } = [];
 
-    public List<PageViewModel> Sheets { get; } = [];
-
-    public List<PageViewModel> ClosedSheets { get; } = [];
-
     public List<(string Path, string Title)> Files { get; } = [];
 
     public List<Uri> Links { get; } = [];
@@ -18,18 +14,6 @@ internal sealed class RecordingNavigator : INavigator
     public Task OpenAsync(PageViewModel page)
     {
         this.Pages.Add(page);
-        return Task.CompletedTask;
-    }
-
-    public Task OpenSheetAsync(PageViewModel page)
-    {
-        this.Sheets.Add(page);
-        return Task.CompletedTask;
-    }
-
-    public Task CloseSheetAsync(PageViewModel page)
-    {
-        this.ClosedSheets.Add(page);
         return Task.CompletedTask;
     }
 
@@ -45,8 +29,24 @@ internal sealed class RecordingNavigator : INavigator
         return Task.CompletedTask;
     }
 
+    // The questions asked, and the answer each gets - the action, unless told otherwise.
+    public List<(string Title, string Message, string Action)> Questions { get; } = [];
+
+    public bool Answer { get; set; } = true;
+
+    public Task<bool> ConfirmAsync(string title, string message, string action)
+    {
+        this.Questions.Add((title, message, action));
+        return Task.FromResult(this.Answer);
+    }
+
     // How often the Settings page had its choices put on the app.
     public int SettingsApplied { get; private set; }
 
     public void ApplySettings() => this.SettingsApplied++;
+
+    // How often "Keep screen on" was put on the phone.
+    public int KeepScreenOnApplied { get; private set; }
+
+    public void ApplyKeepScreenOn() => this.KeepScreenOnApplied++;
 }

@@ -49,6 +49,80 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal("0 bytes", page.SavedData);
     }
 
+    // Owner requests, 2026-12-14: "a possibility to clear all downloaded data", asked first "as a
+    // popup" - saying what it deletes - then deleted and counted again.
+    [Fact]
+    public async Task Delete_downloaded_data_asks_first_then_deletes_it_all_and_counts_again()
+    {
+        await this.SaveSomeData();
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+        await page.CountSavedDataAsync();
+        Assert.True(page.DeleteDataCommand.CanExecute(null));
+        var shown = new List<string?>();
+        page.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SettingsViewModel.SavedData))
+                shown.Add(page.SavedData);
+        };
+
+        await page.DeleteDataCommand.ExecuteAsync(null);
+
+        Assert.Equal(
+            [("Delete downloaded data?", "This deletes 1.5 MB from the phone. What you open next downloads again.", "Delete")],
+            this.navigator.Questions);
+        Assert.Empty(Directory.EnumerateFiles(this.CacheFolder, "*", SearchOption.AllDirectories));
+
+        // "Deleting…" while it runs, then what is left.
+        Assert.Equal([SettingsViewModel.Deleting, "0 bytes"], shown);
+        Assert.False(page.DeleteDataCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Delete_downloaded_data_cancelled_keeps_it()
+    {
+        await this.SaveSomeData();
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+        await page.CountSavedDataAsync();
+        this.navigator.Answer = false;
+
+        await page.DeleteDataCommand.ExecuteAsync(null);
+
+        Assert.Single(this.navigator.Questions);
+        Assert.Equal(2, Directory.EnumerateFiles(this.CacheFolder, "*", SearchOption.AllDirectories).Count());
+        Assert.Equal("1.5 MB", page.SavedData);
+        Assert.True(page.DeleteDataCommand.CanExecute(null));
+    }
+
+    // Nothing to ask about before the count is in, nor with nothing on the phone.
+    [Fact]
+    public async Task Delete_downloaded_data_waits_for_the_count_and_for_something_to_delete()
+    {
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+        Assert.False(page.DeleteDataCommand.CanExecute(null));
+
+        await page.CountSavedDataAsync();
+
+        Assert.False(page.DeleteDataCommand.CanExecute(null));
+    }
+
+    // The page the text under the switch names - a link in that text, as in the desktop's.
+    [Fact]
+    public async Task Fun_facts_under_usage_statistics_opens_the_fun_facts_page()
+    {
+        var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
+
+        await page.FunFacts.OpenCommand.ExecuteAsync(null);
+
+        Assert.Equal([new Uri("https://classic-repair-toolbox.dk/funfacts/")], this.navigator.Links);
+    }
+
+    private async Task SaveSomeData()
+    {
+        Directory.CreateDirectory(Path.Combine(this.CacheFolder, "Files", "ab"));
+        await System.IO.File.WriteAllBytesAsync(Path.Combine(this.CacheFolder, "main.json"), new byte[1024], TestContext.Current.CancellationToken);
+        await System.IO.File.WriteAllBytesAsync(Path.Combine(this.CacheFolder, "Files", "ab", "x.png"), new byte[1535 * 1024], TestContext.Current.CancellationToken);
+    }
+
     // Off at first; switched on, saved - the data client reads it as each board is opened.
     [Fact]
     public void Updates_over_wifi_only_start_off_and_switched_on_are_saved()
@@ -121,15 +195,14 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.IsType<AboutViewModel>(Assert.Single(this.navigator.Pages));
     }
 
-    // About is a page further in; feedback a sheet over Settings, as an iPhone writes a mail.
+    // A page further in, as About is (owner request, 2026-12-14 - it was a sheet over Settings).
     [Fact]
-    public async Task Send_feedback_opens_the_feedback_sheet()
+    public async Task Send_feedback_opens_the_feedback_page()
     {
         var page = new SettingsViewModel(this.navigator, new PhoneSettings(), new FeedbackServer().Sender(), this.Data);
 
         await page.OpenFeedbackCommand.ExecuteAsync(null);
 
-        Assert.IsType<FeedbackViewModel>(Assert.Single(this.navigator.Sheets));
-        Assert.Empty(this.navigator.Pages);
+        Assert.IsType<FeedbackViewModel>(Assert.Single(this.navigator.Pages));
     }
 }

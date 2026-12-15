@@ -11,6 +11,10 @@ public sealed class ImageViewerViewModelTests : IDisposable
     private readonly TempFolder cache = new();
     private readonly FakeServer server = Fixtures.ServerWithBoard();
 
+    // The viewer decodes its pictures with Avalonia's platform. Without it, no picture was shown
+    // and nothing was fetched ahead, unless a UI test had started the platform first.
+    public ImageViewerViewModelTests() => UiTest.StartPlatform();
+
     public void Dispose()
     {
         this.server.Dispose();

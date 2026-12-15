@@ -57,10 +57,26 @@ public sealed class RegionColoursTests
             [
                 new RegionColorRow { Region = "PAL", Background = "red", Text = "" },
                 new RegionColorRow { Region = "NTSC", Background = "#102030", Text = "" },
+                new RegionColorRow { Region = "Japan", Background = "#12345G", Text = "" },
             ],
         };
 
         Assert.Equal(("#BC5454", "#FFFFFF"), RegionColours.Of(board, RegionColoursTests.Regions, "PAL"));
         Assert.Equal(("#CBD6E5", "#000000"), RegionColours.Of(board, ["PAL"], "NTSC"));
+        Assert.Equal(("#2C8453", "#FFFFFF"), RegionColours.Of(board, RegionColoursTests.Regions, "Japan"));
+    }
+
+    // Colours on either side of the edge between black and white, where a slip in WCAG 2's sums
+    // would pick the other: #767676 is 4.62:1 with black and 4.54:1 with white, #757575 4.56:1
+    // and 4.61:1, #018900 4.58:1 and 4.59:1 - its red in the formula's straight part, under 0.03928.
+    [Theory]
+    [InlineData("#767676", "#000000")]
+    [InlineData("#757575", "#FFFFFF")]
+    [InlineData("#018900", "#FFFFFF")]
+    public void A_colour_by_the_edge_between_black_and_white_text_takes_the_one_that_reads_best(string background, string text)
+    {
+        var board = new BoardFile { RegionColors = [new RegionColorRow { Region = "Japan", Background = background, Text = "" }] };
+
+        Assert.Equal((background, text), RegionColours.Of(board, RegionColoursTests.Regions, "Japan"));
     }
 }

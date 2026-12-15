@@ -21,8 +21,7 @@ namespace CRT.Mobile.Views;
 // THE APP'S NAVIGATION STACK: hardware, then board, then schematic, each page pushed on the
 // last. The back arrow, a tap anywhere on the bar at the top, and a swipe to the right go back
 // - the swipe on every page but the image viewer, where a sideways swipe changes picture. A
-// page popped off is disposed, so it stops loading and lets go of its pictures. A sheet (the
-// feedback) slides up over all of it, and is disposed when it closes.
+// page popped off is disposed, so it stops loading and lets go of its pictures.
 //
 // It also puts on what Settings chose: the theme - on the window, not the Application, so a
 // test's window never changes the theme of another test's - and what a tap gives, as a style
@@ -58,17 +57,16 @@ public sealed class MainView : NavigationPage, INavigator
         return lines;
     }, supportsRecycling: false);
 
-    // The room the iPad's window controls take at the left of a bar (WindowControls): the top
-    // bar's padding, and through this resource the feedback sheet's own top row's.
-    internal const string WindowControlsPadding = "WindowControlsPadding";
-
     private readonly DataClient data;
     private readonly PhoneSettings settings;
     private readonly FeedbackSender feedback;
     private readonly UsageReporter usage;
-    private Style? tapFeedback;
+    private Styles? tapFeedback;
     private Decorator? bar;
     private IInsetsManager? insets;
+
+    // The hardware list, the page every other is opened from.
+    private HardwareListViewModel? firstPage;
 
     public MainView(DataClient data, PhoneSettings settings, FeedbackSender feedback, UsageReporter usage)
     {
@@ -77,9 +75,22 @@ public sealed class MainView : NavigationPage, INavigator
         this.feedback = feedback;
         this.usage = usage;
         this.Popped += (_, e) => (e.Page?.DataContext as IDisposable)?.Dispose();
-        this.ModalPopped += (_, e) => (e.Modal.DataContext as IDisposable)?.Dispose();
         this.Styles.Add(new Style(x => x.Is<Page>()) { Setters = { new Setter(Page.HeaderTemplateProperty, MainView.PageTitle) } });
         this.ApplySettings();
+    }
+
+    // ###########################################################################################
+    // BACK ON THE SCREEN after the phone kept the app in the background (App, from Avalonia's
+    // IActivatableLifetime - iOS's "will enter foreground"): the hardware list is asked for again
+    // (HardwareListViewModel.RefreshAsync), wherever in the app the person is - it is under every
+    // page, and what they come back to there is current. A board's own pages ask for its file as
+    // each is opened. "Keep screen on" is said to the phone again: iOS's own screens (a video in
+    // AVKit) set the Auto-Lock back as they close (code review, 2026-12-15).
+    // ###########################################################################################
+    public Task ReturnedToScreenAsync()
+    {
+        this.ApplyKeepScreenOn(again: true);
+        return this.firstPage?.RefreshAsync() ?? Task.CompletedTask;
     }
 
     public async Task OpenFileAsync(string path, string title)
@@ -98,6 +109,46 @@ public sealed class MainView : NavigationPage, INavigator
             await launcher.LaunchUriAsync(link);
     }
 
+    // ###########################################################################################
+    // A question over the whole screen (AlertPopup), the navigation bar and the status bar dimmed
+    // too: on the window's overlay layer, where popups go, as big as the window for as long as it
+    // is open - turned sideways too. It fades in and out as the pages slide, so not where the
+    // pages do not (the tests). One at a time: asked again while open, the answer is no.
+    // ###########################################################################################
+    public async Task<bool> ConfirmAsync(string title, string message, string action)
+    {
+        if (OverlayLayer.GetOverlayLayer(this) is not { } layer || layer.Children.OfType<AlertPopup>().Any())
+            return false;
+
+        var alert = new AlertPopup(title, message, action);
+        alert.GiveFeedback(TapFeedback.TypeOf(this.settings.TapSound, this.settings.TapVibration));
+        bool fade = this.ModalTransition is not null;
+
+        void Fit()
+        {
+            alert.Width = layer.Bounds.Width;
+            alert.Height = layer.Bounds.Height;
+        }
+
+        void Resized(object? sender, SizeChangedEventArgs e) => Fit();
+
+        Fit();
+        layer.SizeChanged += Resized;
+        layer.Children.Add(alert);
+        alert.Show(fade);
+
+        try
+        {
+            return await alert.Answered;
+        }
+        finally
+        {
+            await alert.HideAsync(fade);
+            layer.SizeChanged -= Resized;
+            layer.Children.Remove(alert);
+        }
+    }
+
     public void ApplySettings()
     {
         if (TopLevel.GetTopLevel(this) is { } window)
@@ -108,14 +159,47 @@ public sealed class MainView : NavigationPage, INavigator
             this.Styles.Remove(this.tapFeedback);
 
         // "tappable": any other control a tap does something on, which calls PerformFeedback itself.
-        this.tapFeedback = new Style(x => Selectors.Or(x.Is<Button>(), x.Is<ZoomImage>(), x.Class("tappable")))
+        // A list pulled far enough to refresh (PullToRefresh) ticks as an iPhone's does: the
+        // vibration alone, never the click.
+        this.tapFeedback = new Styles
         {
-            Setters = { new Setter(PlatformFeedback.FeedbackTypeProperty, TapFeedback.TypeOf(this.settings.TapSound, this.settings.TapVibration)) },
+            new Style(x => Selectors.Or(x.Is<Button>(), x.Is<ZoomImage>(), x.Class("tappable")))
+            {
+                Setters = { new Setter(PlatformFeedback.FeedbackTypeProperty, TapFeedback.TypeOf(this.settings.TapSound, this.settings.TapVibration)) },
+            },
+            new Style(x => x.Is<PullToRefresh>())
+            {
+                Setters = { new Setter(PlatformFeedback.FeedbackTypeProperty, TapFeedback.TypeOf(sound: false, this.settings.TapVibration)) },
+            },
         };
         this.Styles.Add(this.tapFeedback);
 
         // Usage statistics turned off: what still waits to be sent goes.
         this.usage.Apply();
+        this.ApplyKeepScreenOn();
+    }
+
+    // ###########################################################################################
+    // "KEEP SCREEN ON" (owner request, 2026-12-15: so the screen does not "power off ... so
+    // quickly" while a schematic is read at the bench): with the toggle over the schematic on, the
+    // phone's Auto-Lock waits while a schematic is on the screen, or a picture opened from its
+    // component panel - a pinout or a baseline is read beside it. Back on the board, or anywhere
+    // else in the app, the phone locks as it is set to.
+    // ###########################################################################################
+    internal bool KeepsScreenOn { get; private set; }
+
+    public void ApplyKeepScreenOn() => this.ApplyKeepScreenOn(again: false);
+
+    // `again`: said to the phone even when it did not change.
+    private void ApplyKeepScreenOn(bool again)
+    {
+        bool on = this.settings.KeepScreenOn && this.CurrentPage is SchematicPage or ImageViewerPage;
+
+        if (on == this.KeepsScreenOn && !again)
+            return;
+
+        this.KeepsScreenOn = on;
+        AutoLock.Pause(on);
     }
 
     public async Task OpenAsync(PageViewModel page)
@@ -131,27 +215,6 @@ public sealed class MainView : NavigationPage, INavigator
         }
 
         await page.LoadCommand.ExecuteAsync(null);
-    }
-
-    public async Task OpenSheetAsync(PageViewModel page)
-    {
-        Page view = MainView.PageFor(page);
-        await this.PushModalAsync(view);
-
-        // Nothing is pushed while another page is still sliding in.
-        if (!this.ModalStack.Contains(view))
-        {
-            page.Dispose();
-            return;
-        }
-
-        await page.LoadCommand.ExecuteAsync(null);
-    }
-
-    public async Task CloseSheetAsync(PageViewModel page)
-    {
-        if (this.ModalStack.Count > 0 && this.ModalStack[^1].DataContext == page)
-            await this.PopModalAsync();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -172,12 +235,14 @@ public sealed class MainView : NavigationPage, INavigator
 
             foreach (SwipeGestureRecognizer swipeBack in this.GestureRecognizers.OfType<SwipeGestureRecognizer>())
                 swipeBack.IsEnabled = swipesBack;
+
+            this.ApplyKeepScreenOn();
         }
     }
 
     // The whole bar at the top goes back, not only its arrow (owner request, 2026-12-11): a tap on
     // the page's title, or beside it, does what the arrow does. A button in the bar - the arrow
-    // itself, the gear - does its own.
+    // itself, "Clear" - does its own.
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
@@ -212,8 +277,8 @@ public sealed class MainView : NavigationPage, INavigator
 
     private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e) => this.ClearWindowControls();
 
-    // The top bar's back arrow, title and buttons, and the feedback sheet's Cancel, right of the
-    // iPad's window controls (WindowControls); the bars' backgrounds still reach the edge.
+    // The top bar's back arrow, title and buttons right of the iPad's window controls
+    // (WindowControls); the bar's background still reaches the edge.
     //
     // *** THE BAR'S ROW, NOT THE BAR (2026-12-13). *** The bar's padding is Avalonia's: on iOS it
     // sets it to the safe area - the status bar's height above the row - and its own setting
@@ -222,11 +287,6 @@ public sealed class MainView : NavigationPage, INavigator
     private void ClearWindowControls()
     {
         double controls = WindowControls.Width?.Invoke() ?? 0;
-        var padding = new Thickness(controls, 0, 0, 0);
-
-        // Only when it changed: every resource set re-reads every DynamicResource under it.
-        if (!this.Resources.TryGetValue(MainView.WindowControlsPadding, out object? was) || was is not Thickness old || old != padding)
-            this.Resources[MainView.WindowControlsPadding] = padding;
 
         if (this.bar?.Child is Layoutable row && this.TryFindResource("NavigationPageTopBarMargin", out object? found) && found is Thickness margin)
             row.Margin = new Thickness(margin.Left + controls, margin.Top, margin.Right, margin.Bottom);
@@ -255,6 +315,7 @@ public sealed class MainView : NavigationPage, INavigator
         if (this.CurrentPage is null)
         {
             var hardware = new HardwareListViewModel(this.data, this, this.settings, this.feedback, this.usage);
+            this.firstPage = hardware;
             await this.OpenAsync(hardware);
 #if DEBUG
             await StartShortcut.OpenAsync(hardware, this);

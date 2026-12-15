@@ -11,21 +11,24 @@ public interface INavigator
     // A page of this app, pushed on the navigation stack.
     Task OpenAsync(PageViewModel page);
 
-    // A page as a sheet sliding up over the app, for a task of its own (Feedback) - and closed
-    // again, back to the page under it.
-    Task OpenSheetAsync(PageViewModel page);
-
-    Task CloseSheetAsync(PageViewModel page);
-
     // A file on the phone (a datasheet), in the phone's own viewer, under `title`.
     Task OpenFileAsync(string path, string title);
 
     // A web page, in the phone's browser - http and https only (LinkItem).
     Task OpenLinkAsync(Uri link);
 
+    // A question asked in a popup over the whole screen, as an iPhone asks before deleting: true
+    // when `action` ("Delete") is tapped, false for Cancel.
+    Task<bool> ConfirmAsync(string title, string message, string action);
+
     // Puts what the Settings page chose (PhoneSettings) on the app at once: the theme, and what a
     // tap gives.
     void ApplySettings();
+
+    // Puts "Keep screen on" (PhoneSettings.KeepScreenOn) on the phone at once - that alone: the
+    // whole of ApplySettings restyled every control and could send another check-in (code review,
+    // 2026-12-15).
+    void ApplyKeepScreenOn();
 }
 
 // ###########################################################################################
@@ -44,10 +47,13 @@ public abstract partial class PageViewModel : ObservableObject, IDisposable
     // the connection is not what to check (2026-12-11).
     public const string ServerFailingNotice = "classic-repair-toolbox.dk is not answering properly - showing what was saved on this phone.";
 
-    // On mobile data with Settings' "Download updates over Wi-Fi only" (DataClient.UpdatesWait).
+    // On mobile data with Settings' "Download over Wi-Fi only" (DataClient.UpdatesWait).
     public const string UpdatesWaitForWifiNotice = "On mobile data - showing what was saved on this phone. Updates wait for Wi-Fi, as Settings asks.";
 
     private readonly CancellationTokenSource closing = new();
+
+    // How many loads were started (RunAsync).
+    private int runs;
 
     public abstract string Title { get; }
 
@@ -78,8 +84,14 @@ public abstract partial class PageViewModel : ObservableObject, IDisposable
     // A load as LoadCommand runs one - a problem shown with "Try again" - and, unless told not to,
     // the loading shown while it runs. Not shown for a page that changes what it already shows
     // (the image viewer's next picture): the strip coming and going would shake the page.
+    //
+    // Two at once (the first load still waiting for a slow line when the app comes back to the
+    // screen and refreshes): the one started last says how it went - an older one failing late
+    // put "Try again" over the list the newer one had just filled.
     protected async Task RunAsync(Func<Task> load, bool showsLoading)
     {
+        int run = ++this.runs;
+
         if (showsLoading)
             this.IsLoading = true;
 
@@ -93,15 +105,29 @@ public abstract partial class PageViewModel : ObservableObject, IDisposable
         {
             // The page was closed - nobody is looking.
         }
-        catch (Exception e)
+        catch (Exception e) when (run == this.runs)
         {
             this.Problem = PageViewModel.ProblemWith(e);
+        }
+        catch (Exception)
+        {
+            // A newer load has said how it went.
         }
         finally
         {
             if (showsLoading)
                 this.IsLoading = false;
         }
+    }
+
+    // A load has shown what it came for, and it is the newest shown: a problem left by a newer
+    // load that failed first goes, and so does the loading still shown for an older one - the
+    // first page's refresh overlapping its first load (HardwareListViewModel; code review,
+    // 2026-12-15), where the list came under "Could not reach ...".
+    protected void ShowedCurrent()
+    {
+        this.Problem = null;
+        this.IsLoading = false;
     }
 
     public void Dispose()
@@ -137,6 +163,11 @@ public abstract partial class PageViewModel : ObservableObject, IDisposable
             "Could not reach classic-repair-toolbox.dk. Check the connection, and try again.",
         System.Text.Json.JsonException or InvalidDataException =>
             $"The data from classic-repair-toolbox.dk could not be read: {e.Message}",
+
+        // "Delete downloaded data" took a file as it was read or written - said without the
+        // phone's own path (code review, 2026-12-15).
+        FileNotFoundException or DirectoryNotFoundException =>
+            "The data saved on this phone changed while it was read. Try again.",
         _ => $"Something went wrong: {e.Message}",
     };
 }

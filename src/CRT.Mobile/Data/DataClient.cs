@@ -20,7 +20,7 @@ public enum ReadFrom
     // The server answered, but with an error or with something that is not the data.
     SavedCopyServerFailing,
 
-    // On mobile data, with Settings' "Download updates over Wi-Fi only": not asked for a newer one.
+    // On mobile data, with Settings' "Download over Wi-Fi only": not asked for a newer one.
     SavedCopyUpdatesWaitForWifi,
 }
 
@@ -31,7 +31,7 @@ public sealed record Loaded<T>(T Value, ReadFrom From);
 //
 // The main file and a board file are asked for again each time they are opened, sending the
 // ETag of the copy kept here, so the server answers "304 Not Modified" when nothing changed and
-// nothing is downloaded twice. When the server cannot be reached, or answers with an error or
+// nothing is downloaded twice (TagsToSend, for the server's Apache). When the server cannot be reached, or answers with an error or
 // with something that is not the data, the kept copy is used, and the answer says so and why
 // (Loaded.From).
 //
@@ -41,8 +41,9 @@ public sealed record Loaded<T>(T Value, ReadFrom From);
 // Nothing is written over a kept copy until the new bytes have been read and checked, so a
 // broken download never replaces data that worked.
 //
-// What no saved board names any more is deleted (CacheCleanup), and with Settings' "Download
-// updates over Wi-Fi only" on mobile data a saved copy is shown without asking (UpdatesWait).
+// What no saved board names any more is deleted (CacheCleanup), everything with Settings'
+// "Delete downloaded data" (DeleteAllAsync), and with Settings' "Download updates over Wi-Fi
+// only" on mobile data a saved copy is shown without asking (UpdatesWait).
 // ###########################################################################################
 public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
 {
@@ -55,7 +56,7 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
     internal static string BoardCopyName(string boardId) => $"boards/{DataClient.FolderNameFor(boardId)}/board.json";
 
     // True while a saved main or board file is to be shown as it is, without asking the server
-    // for a newer one: on mobile data with Settings' "Download updates over Wi-Fi only" (owner
+    // for a newer one: on mobile data with Settings' "Download over Wi-Fi only" (owner
     // request, 2026-12-13; App sets it). What is not on the phone yet is downloaded all the same -
     // it was asked for, and there is nothing else to show - and so is every stored file: those
     // never change, so only a board file can bring a newer one.
@@ -239,6 +240,60 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
         return total;
     }
 
+    // ###########################################################################################
+    // EVERYTHING DOWNLOADED DELETED - Settings' "Delete downloaded data" (owner request,
+    // 2026-12-14: "a possibility to clear all downloaded data"): every file in the cache, the main
+    // file, the board files, their ETags and the stored files, and the folders left empty. What is
+    // opened next is downloaded again. Not while the cleanup runs, and off the UI thread. A
+    // download still coming may lose its part, and then fails - its page, if one still waits, says
+    // so with "Try again". A main or board file asked for meanwhile is asked for whole when its
+    // copy is gone (GetDocumentAsync). A file that will not go stays, and is counted.
+    // What the phone remembers (settings.json) and the board views not yet sent are not in the
+    // cache, and stay.
+    // ###########################################################################################
+    public async Task DeleteAllAsync()
+    {
+        await this.cleanupGate.WaitAsync().ConfigureAwait(false);
+
+        try
+        {
+            await Task.Run(() => DataClient.DeleteEverythingIn(cacheFolder)).ConfigureAwait(false);
+        }
+        finally
+        {
+            this.cleanupGate.Release();
+        }
+    }
+
+    private static void DeleteEverythingIn(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder))
+                return;
+
+            foreach (string path in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+                DataClient.DeleteQuietly(path);
+
+            // The deepest first, so each is empty when its turn comes.
+            foreach (string path in Directory.GetDirectories(folder, "*", SearchOption.AllDirectories).OrderByDescending(p => p.Length))
+            {
+                try
+                {
+                    Directory.Delete(path);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Not empty - a file that would not go, or one a download has just written.
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A folder that would not be walked: what went, went.
+        }
+    }
+
     public Task<Loaded<BoardFile>> GetBoardAsync(string boardId, CancellationToken cancel = default)
     {
         // A page already closed starts no download (code review, 2026-12-12): the board list asks for
@@ -307,13 +362,15 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
 
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(localPath)!);
-
             using HttpResponseMessage response = await http
                 .GetAsync(DataTree.AddressOf(root, treePath), HttpCompletionOption.ResponseHeadersRead)
                 .ConfigureAwait(false);
 
             response.EnsureSuccessStatusCode();
+
+            // Made as the file starts coming, not before it is asked for: "Delete downloaded data"
+            // takes the empty folders too (DeleteAllAsync).
+            Directory.CreateDirectory(Path.GetDirectoryName(localPath)!);
 
             await using (Stream body = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
             await using (FileStream part = File.Create(partPath))
@@ -379,10 +436,10 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
 
         using var request = new HttpRequestMessage(HttpMethod.Get, DataTree.AddressOf(root, treePath));
 
-        if (haveCopy && File.Exists(etagPath) &&
-            EntityTagHeaderValue.TryParse(await File.ReadAllTextAsync(etagPath, cancel).ConfigureAwait(false), out EntityTagHeaderValue? etag))
+        if (haveCopy && await DataClient.ReadTagAsync(etagPath, cancel).ConfigureAwait(false) is { } etag)
         {
-            request.Headers.IfNoneMatch.Add(etag);
+            foreach (EntityTagHeaderValue tag in DataClient.TagsToSend(etag))
+                request.Headers.IfNoneMatch.Add(tag);
         }
 
         HttpResponseMessage response;
@@ -391,7 +448,7 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
         {
             response = await http.SendAsync(request, cancel).ConfigureAwait(false);
         }
-        catch (Exception e) when (haveCopy && DataClient.IsUnreachable(e, cancel))
+        catch (Exception e) when (StillHaveCopy() && DataClient.IsUnreachable(e, cancel))
         {
             return new Loaded<T>(await ReadCopyAsync().ConfigureAwait(false), ReadFrom.SavedCopyNoConnection);
         }
@@ -399,10 +456,22 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
         using (response)
         {
             if (haveCopy && response.StatusCode == HttpStatusCode.NotModified)
-                return new Loaded<T>(await ReadCopyAsync().ConfigureAwait(false), ReadFrom.Server);
+            {
+                try
+                {
+                    return new Loaded<T>(await ReadCopyAsync().ConfigureAwait(false), ReadFrom.Server);
+                }
+                catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    // Its copy deleted while it was asked for, or as it was read (code review,
+                    // 2026-12-15): asked for whole, below.
+                }
+
+                return await this.GetDocumentAsync(treePath, localPath, type, versionOf, what, cancel).ConfigureAwait(false);
+            }
 
             // The server is there but not answering properly (down for maintenance, say).
-            if (haveCopy && !response.IsSuccessStatusCode)
+            if (StillHaveCopy() && !response.IsSuccessStatusCode)
                 return new Loaded<T>(await ReadCopyAsync().ConfigureAwait(false), ReadFrom.SavedCopyServerFailing);
 
             response.EnsureSuccessStatusCode();
@@ -419,7 +488,7 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
             {
                 value = Read(bytes);
             }
-            catch (Exception e) when (haveCopy && e is JsonException or InvalidDataException)
+            catch (Exception e) when (StillHaveCopy() && e is JsonException or InvalidDataException)
             {
                 return new Loaded<T>(await ReadCopyAsync().ConfigureAwait(false), ReadFrom.SavedCopyServerFailing);
             }
@@ -433,6 +502,14 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
             {
                 await File.WriteAllBytesAsync(partPath, bytes, CancellationToken.None).ConfigureAwait(false);
                 File.Move(partPath, localPath, overwrite: true);
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                // "Delete downloaded data" took its part, or its folder, as it was written: the
+                // file came all the same, and is shown - and downloaded again next time, as
+                // everything deleted is - not a "file not found" on the page.
+                DataClient.DeleteQuietly(partPath);
+                return new Loaded<T>(value, ReadFrom.Server);
             }
             catch
             {
@@ -463,6 +540,11 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
         }
 
         async Task<T> ReadCopyAsync() => Read(await File.ReadAllBytesAsync(localPath, cancel).ConfigureAwait(false));
+
+        // The copy may have been deleted while the server was asked ("Delete downloaded data"):
+        // then what it would have stood in for is said - no connection, the server's error -
+        // not that its file is missing.
+        bool StillHaveCopy() => haveCopy && File.Exists(localPath);
 
         T Read(byte[] json)
         {
@@ -519,6 +601,46 @@ public sealed class DataClient(HttpClient http, Uri root, string cacheFolder)
         }
 
         return null;
+    }
+
+    // The ETag saved beside a copy - none when there is none, or when "Delete downloaded data" took
+    // it as it was read (code review, 2026-12-15): then the file is asked for whole, not failed with
+    // "file not found".
+    private static async Task<EntityTagHeaderValue?> ReadTagAsync(string etagPath, CancellationToken cancel)
+    {
+        try
+        {
+            return EntityTagHeaderValue.TryParse(await File.ReadAllTextAsync(etagPath, cancel).ConfigureAwait(false), out EntityTagHeaderValue? etag)
+                ? etag
+                : null;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    // ###########################################################################################
+    // *** EVERY CHECK DOWNLOADED THE WHOLE FILE AGAIN (found 2026-12-13). *** The server's Apache
+    // gives a compressed answer its ETag with "-gzip" added, and never matches that tag when it
+    // comes back (mod_deflate's DeflateAlterETag, Apache bug 45023) - the same tag without it
+    // gets "304 Not Modified". So both are sent, as HTTP allows a list: a server that matches
+    // its own tag does so with the first. The tag without the suffix names the file as it is
+    // uncompressed, which is what the copy here is. "-br" is mod_brotli's, which the iPhone's
+    // "Accept-Encoding" would get were it turned on.
+    // ###########################################################################################
+    internal static IEnumerable<EntityTagHeaderValue> TagsToSend(EntityTagHeaderValue saved)
+    {
+        yield return saved;
+
+        foreach (string suffix in (string[])["-gzip\"", "-br\""])
+        {
+            if (saved.Tag.Length > suffix.Length + 1 && saved.Tag.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                yield return new EntityTagHeaderValue(saved.Tag[..^suffix.Length] + "\"", saved.IsWeak);
+                yield break;
+            }
+        }
     }
 
     // No network, a name that does not resolve, or a time-out - but not the caller cancelling.

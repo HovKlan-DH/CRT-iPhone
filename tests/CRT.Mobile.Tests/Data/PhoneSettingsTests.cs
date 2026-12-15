@@ -39,12 +39,14 @@ public sealed class PhoneSettingsTests : IDisposable
         Assert.False(first.TapSound);
         Assert.False(first.TapVibration);
         Assert.False(first.UpdatesOnWifiOnly);
+        Assert.False(first.KeepScreenOn);
         Assert.True(first.SendUsage);   // on until turned off (owner decision, 2026-12-11)
 
         first.Theme = AppTheme.Dark;
         first.TapSound = true;
         first.TapVibration = true;
         first.UpdatesOnWifiOnly = true;
+        first.KeepScreenOn = true;
         first.SendUsage = false;
         first.Save();
 
@@ -53,6 +55,7 @@ public sealed class PhoneSettingsTests : IDisposable
         Assert.True(next.TapSound);
         Assert.True(next.TapVibration);
         Assert.True(next.UpdatesOnWifiOnly);
+        Assert.True(next.KeepScreenOn);
         Assert.False(next.SendUsage);
     }
 
@@ -88,6 +91,7 @@ public sealed class PhoneSettingsTests : IDisposable
     [Theory]
     [InlineData("{\"sendUsage\":false,\"sheetShare\":\"tall\"}", false)]
     [InlineData("{\"sheetShare\":\"tall\",\"sendUsage\":true}", true)]
+    [InlineData("{\"boardRegions\":{\"Commodore/C64/250407\":\"NTSC\"},\"sendUsage\":true,\"sheetShare\":\"tall\"}", true)]
     [InlineData("{\"sheetShare\":\"tall\"}", false)]
     [InlineData("not json at all", false)]
     [InlineData("null", false)]

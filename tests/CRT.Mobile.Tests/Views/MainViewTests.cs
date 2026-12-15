@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
@@ -15,7 +16,7 @@ using CRT.Mobile.Views;
 
 namespace CRT.Mobile.Tests.Views;
 
-// The app's own navigation stack, tapped and swiped as a finger does: the gear to Settings, the
+// The app's own navigation stack, tapped and swiped as a finger does: the first page's row to Settings, the
 // theme the window turns to, what a tap gives, and the image viewer's swipes.
 public sealed class MainViewTests : IDisposable
 {
@@ -30,7 +31,7 @@ public sealed class MainViewTests : IDisposable
     }
 
     [Fact]
-    public void The_gear_on_the_first_page_opens_settings()
+    public void The_settings_row_on_the_first_page_opens_settings()
     {
         UiTest.Run(() =>
         {
@@ -40,7 +41,7 @@ public sealed class MainViewTests : IDisposable
             {
                 Assert.IsType<HardwareListPage>(main.CurrentPage);
 
-                new Touch(window).Tap(MainViewTests.Gear(main));
+                new Touch(window).Tap(MainViewTests.SettingsRow(main));
 
                 Assert.IsType<SettingsPage>(main.CurrentPage);
             }
@@ -100,6 +101,64 @@ public sealed class MainViewTests : IDisposable
         });
     }
 
+    // "Keep screen on" pauses the phone's Auto-Lock while a schematic is on the screen, or a
+    // picture opened from it - and only then: back on the lists, the phone locks as it is set to.
+    // The choice holds for the next schematic, and turned off there, the Auto-Lock is back.
+    [Fact]
+    public void Keep_screen_on_holds_while_a_schematic_or_a_picture_from_it_is_shown()
+    {
+        UiTest.Run(() =>
+        {
+            var paused = new List<bool>();
+            AutoLock.Pause = paused.Add;
+            (Window window, MainView main) = this.Start();
+
+            try
+            {
+                BoardFile board = Fixtures.Board();
+                DataClient data = this.server.ClientCachingIn(this.cache.Path);
+                var touch = new Touch(window);
+
+                SchematicPage page = MainViewTests.Open<SchematicPage>(main, new SchematicViewModel(data, main, this.settings, board, Fixtures.BoardTitle, board.Schematics[0], new BoardTraces(data, board)));
+                Assert.False(main.KeepsScreenOn);
+
+                touch.Tap(page.FindControl<Button>("KeepScreenOnButton")!);
+                Assert.True(main.KeepsScreenOn);
+
+                // Back on the screen, it is said again: iOS's own screens set the Auto-Lock back
+                // as they close.
+                Task returned = main.ReturnedToScreenAsync();
+                MainViewTests.WaitFor(() => returned.IsCompleted);
+                Assert.Equal([true, true], paused);
+
+                MainViewTests.Open<ImageViewerPage>(main, new ImageViewerViewModel(data, board, Fixtures.BoardTitle, "U7 | CPU | 6510", ComponentContent.ImagesOf(board, "U7", "PAL"), 1));
+                Assert.True(main.KeepsScreenOn);
+
+                _ = main.PopAsync();
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsType<SchematicPage>(main.CurrentPage);
+                Assert.True(main.KeepsScreenOn);
+
+                _ = main.PopAsync();
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsType<HardwareListPage>(main.CurrentPage);
+                Assert.False(main.KeepsScreenOn);
+
+                SchematicPage next = MainViewTests.Open<SchematicPage>(main, new SchematicViewModel(data, main, this.settings, board, Fixtures.BoardTitle, board.Schematics[0], new BoardTraces(data, board)));
+                Assert.True(main.KeepsScreenOn);
+
+                touch.Tap(next.FindControl<Button>("KeepScreenOnButton")!);
+                Assert.False(main.KeepsScreenOn);
+                Assert.Equal([true, true, false, true, false], paused);
+            }
+            finally
+            {
+                AutoLock.Pause = _ => { };
+                window.Close();
+            }
+        });
+    }
+
     // Left of the bar's buttons, the bar still goes back.
     [Fact]
     public void A_tap_on_the_bar_left_of_Clear_still_goes_back()
@@ -134,10 +193,11 @@ public sealed class MainViewTests : IDisposable
         });
     }
 
-    // "Send feedback" in Settings slides a sheet up over the app, with its own Cancel and Send at
-    // its top, inside the window; Cancel closes it, back on Settings.
+    // "Send feedback" in Settings opens its page as "About" opens About (owner request,
+    // 2026-12-14 - it was a sheet sliding up over the app): under the same bar, its title in it and
+    // the back arrow, which goes back to Settings.
     [Fact]
-    public void Send_feedback_opens_a_sheet_over_settings_that_Cancel_closes()
+    public void Send_feedback_opens_its_page_under_the_bar_as_About_does_and_back_leads_out()
     {
         UiTest.Run(() =>
         {
@@ -151,19 +211,14 @@ public sealed class MainViewTests : IDisposable
                 MainViewTests.ScrollTo(settings.FindControl<Button>("FeedbackRow")!);
                 touch.Tap(settings.FindControl<Button>("FeedbackRow")!);
 
-                FeedbackPage sheet = Assert.IsType<FeedbackPage>(Assert.Single(main.ModalStack));
-                Button send = sheet.FindControl<Button>("SendButton")!;
-                Button cancel = sheet.FindControl<Button>("CancelButton")!;
-                Assert.True(send.IsEffectivelyVisible && cancel.IsEffectivelyVisible);
-                Assert.False(send.IsEffectivelyEnabled);
+                FeedbackPage feedback = Assert.IsType<FeedbackPage>(main.CurrentPage);
+                Assert.Equal(3, main.NavigationStack.Count);
+                Assert.Contains(main.GetVisualDescendants().OfType<TextBlock>(), title => (title.Text ?? title.Inlines?.Text) == "Feedback" && title.IsEffectivelyVisible && !feedback.IsVisualAncestorOf(title));
 
-                Point sendAt = send.TranslatePoint(default, window)!.Value;
-                Assert.InRange(sendAt.X + send.Bounds.Width, 0, window.Width);
-                Assert.InRange(sendAt.Y, 0, 100);
+                Button back = main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_BackButton");
+                Assert.True(back.IsEffectivelyVisible);
+                touch.Tap(back);
 
-                touch.Tap(cancel);
-
-                Assert.Empty(main.ModalStack);
                 Assert.Same(settings, main.CurrentPage);
             }
             finally
@@ -174,9 +229,10 @@ public sealed class MainViewTests : IDisposable
     }
 
     // The iPad's window controls (WindowControls, found 2026-12-13 in the iPad simulator): they
-    // covered the back arrow and the feedback sheet's Cancel. Both now start right of them - asked
-    // again when the window's size changes, as the controls come and go with the iPad's window
-    // modes; without them, where they always did.
+    // covered the back arrow, and the feedback sheet's Cancel while the feedback was a sheet. The
+    // arrow now starts right of them, the feedback page's too - asked again when the window's size
+    // changes, as the controls come and go with the iPad's window modes; without them, where it
+    // always did.
     [Fact]
     public void On_an_iPad_the_bars_start_right_of_its_window_controls()
     {
@@ -212,9 +268,8 @@ public sealed class MainViewTests : IDisposable
                 MainViewTests.ScrollTo(settings.FindControl<Button>("FeedbackRow")!);
                 new Touch(window).Tap(settings.FindControl<Button>("FeedbackRow")!);
 
-                FeedbackPage sheet = Assert.IsType<FeedbackPage>(Assert.Single(main.ModalStack));
-                Button cancel = sheet.FindControl<Button>("CancelButton")!;
-                Assert.InRange(cancel.TranslatePoint(default, window)!.Value.X, 70, 90);
+                Assert.IsType<FeedbackPage>(main.CurrentPage);
+                Assert.Equal(edge + 70, back.TranslatePoint(default, window)!.Value.X, precision: 3);
             }
             finally
             {
@@ -270,7 +325,7 @@ public sealed class MainViewTests : IDisposable
 
     // *** WITH BOTH SWITCHES OFF, A TAP STILL CLICKED AND VIBRATED ON THE IPHONE (2026-12-11). ***
     // Avalonia gives every Button its own click and vibration by default on iOS. So: no button
-    // and no schematic has any while the switches are off - the gear in the top bar neither.
+    // and no schematic has any while the switches are off - the first page's Settings row neither.
     [Fact]
     public void With_both_switches_off_nothing_clicks_or_vibrates()
     {
@@ -280,8 +335,109 @@ public sealed class MainViewTests : IDisposable
 
             try
             {
-                Assert.Equal(FeedbackType.None, PlatformFeedback.GetFeedbackType(MainViewTests.Gear(main)));
+                Assert.Equal(FeedbackType.None, PlatformFeedback.GetFeedbackType(MainViewTests.SettingsRow(main)));
                 Assert.Equal(FeedbackType.None, PlatformFeedback.GetFeedbackType(MainViewTests.ShowPicture(main)));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Owner requests, 2026-12-14: Storage's "Delete downloaded data" asks first "as a popup" - over
+    // the whole window, the navigation bar too, which a finger on it then does not reach - and
+    // Delete deletes it all: the row then says nothing is left, and cannot be tapped. The popup's
+    // buttons click or vibrate as Settings chose, as every button in the app does.
+    [Fact]
+    public void Delete_downloaded_data_asks_in_a_popup_and_delete_deletes_it_all()
+    {
+        this.settings.TapVibration = true;
+
+        UiTest.Run(() =>
+        {
+            (Window window, MainView main) = this.Start();
+
+            try
+            {
+                var list = (HardwareListViewModel)main.CurrentPage!.DataContext!;
+                MainViewTests.WaitFor(() => list.Hardware.Count == 2);
+                Assert.NotEmpty(this.cache.AllFiles());
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
+                TextBlock saved = page.FindControl<TextBlock>("SavedDataText")!;
+                Button row = page.FindControl<Button>("DeleteDataRow")!;
+                MainViewTests.WaitFor(() => saved.Text is not null);
+                Assert.NotEqual("0 bytes", saved.Text);
+                Assert.True(row.IsEffectivelyEnabled);
+                var touch = new Touch(window);
+
+                MainViewTests.ScrollTo(row);
+                touch.Tap(row);
+
+                AlertPopup alert = MainViewTests.Popup(main);
+                Assert.Equal(window.Bounds.Size, alert.Bounds.Size);
+                Assert.Equal(
+                    ["Delete downloaded data?", $"This deletes {saved.Text} from the phone. What you open next downloads again.", "Cancel", "Delete"],
+                    alert.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
+                Button delete = alert.FindControl<Button>("ActionButton")!;
+                Assert.Equal(FeedbackType.Haptic, PlatformFeedback.GetFeedbackType(delete));
+                Assert.Equal(FeedbackType.Haptic, PlatformFeedback.GetFeedbackType(alert.FindControl<Button>("CancelButton")!));
+
+                touch.Tap(main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_BackButton"));
+                Assert.Same(page, main.CurrentPage);
+                Assert.NotEmpty(this.cache.AllFiles());
+
+                touch.Tap(delete);
+                MainViewTests.WaitFor(() => saved.Text == "0 bytes");
+
+                Assert.Empty(this.cache.AllFiles());
+                Assert.Null(MainViewTests.PopupOrNone(main));
+                Assert.False(row.IsEffectivelyEnabled);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // Cancel leaves the data as it was, and takes the popup away. Asked again, it covers the window
+    // again - its overlay layer sized by the first popup now - and turned sideways, the window as it
+    // turns.
+    [Fact]
+    public void Delete_downloaded_data_cancelled_leaves_it_as_it_was()
+    {
+        UiTest.Run(() =>
+        {
+            (Window window, MainView main) = this.Start();
+
+            try
+            {
+                var list = (HardwareListViewModel)main.CurrentPage!.DataContext!;
+                MainViewTests.WaitFor(() => list.Hardware.Count == 2);
+                int files = this.cache.AllFiles().Length;
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, new FeedbackServer().Sender(), this.server.ClientCachingIn(this.cache.Path)));
+                Button row = page.FindControl<Button>("DeleteDataRow")!;
+                MainViewTests.WaitFor(() => row.IsEffectivelyEnabled);
+                var touch = new Touch(window);
+
+                MainViewTests.ScrollTo(row);
+                touch.Tap(row);
+                touch.Tap(MainViewTests.Popup(main).FindControl<Button>("CancelButton")!);
+                Dispatcher.UIThread.RunJobs();
+
+                Assert.Null(MainViewTests.PopupOrNone(main));
+                Assert.True(row.IsEffectivelyEnabled);
+                Assert.Equal(files, this.cache.AllFiles().Length);
+
+                touch.Tap(row);
+                Assert.Equal(window.Bounds.Size, MainViewTests.Popup(main).Bounds.Size);
+                (window.Width, window.Height) = (800, 400);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(new Size(800, 400), MainViewTests.Popup(main).Bounds.Size);
+                touch.Tap(MainViewTests.Popup(main).FindControl<Button>("CancelButton")!);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Null(MainViewTests.PopupOrNone(main));
             }
             finally
             {
@@ -604,6 +760,71 @@ public sealed class MainViewTests : IDisposable
         });
     }
 
+    // Back on the screen after days in the background (2026-12-13): the first page's list is asked
+    // for again, wherever in the app the person is, and a hardware published meanwhile shows.
+    [Fact]
+    public void Back_on_the_screen_the_hardware_list_is_asked_for_again()
+    {
+        UiTest.Run(() =>
+        {
+            (Window window, MainView main) = this.Start();
+
+            try
+            {
+                var list = (HardwareListViewModel)main.CurrentPage!.DataContext!;
+                MainViewTests.WaitFor(() => list.Hardware.Count == 2);
+                MainViewTests.PushTitled(main, "Settings");
+                this.server.Put(DataTree.MainFilePath, Fixtures.MainJsonWithVic20());
+
+                Task returned = main.ReturnedToScreenAsync();
+                MainViewTests.WaitFor(() => returned.IsCompleted);
+
+                Assert.Equal(["VIC-20", "Commodore 64", "ZX Spectrum 16K/48K"], list.Hardware.Select(h => h.Name));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // The list pulled down by a finger, as an iPhone's own lists are (2026-12-13): asked for again,
+    // the row the finger went down on not opened.
+    [Fact]
+    public void A_finger_pulling_the_list_down_asks_for_it_again()
+    {
+        UiTest.Run(() =>
+        {
+            (Window window, MainView main) = this.Start();
+
+            try
+            {
+                var page = (HardwareListPage)main.CurrentPage!;
+                var list = (HardwareListViewModel)page.DataContext!;
+                MainViewTests.WaitFor(() => list.Hardware.Count == 2);
+                this.server.Put(DataTree.MainFilePath, Fixtures.MainJsonWithVic20());
+                ScrollViewer scroller = page.GetVisualDescendants().OfType<ScrollViewer>().First();
+                var touch = new Touch(window);
+
+                var from = new Point(scroller.Bounds.Width / 2, 20);
+                var finger = touch.Press(scroller, from);
+
+                for (int step = 1; step <= 100; step++)
+                    touch.Move(scroller, finger, from + new Vector(0, 2 * step));
+
+                touch.Release(scroller, finger, from + new Vector(0, 200));
+                MainViewTests.WaitFor(() => list.Hardware.Count == 3);
+
+                Assert.Same(page, main.CurrentPage);
+                Assert.Equal("VIC-20", list.Hardware[0].Name);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     // How much smaller than its own size a page's title is drawn.
     private static double ScaleOf(TextBlock title) => title.FindAncestorOfType<Viewbox>()!.Bounds.Width / title.Bounds.Width;
 
@@ -642,17 +863,26 @@ public sealed class MainViewTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    // The popup asking first (MainView.ConfirmAsync), over the window - or none.
+    private static AlertPopup? PopupOrNone(MainView main) =>
+        OverlayLayer.GetOverlayLayer(main)!.Children.OfType<AlertPopup>().SingleOrDefault();
+
+    private static AlertPopup Popup(MainView main) =>
+        MainViewTests.PopupOrNone(main) ?? throw new InvalidOperationException("No popup is open.");
+
     // A schematic on a page of its own, as the schematic page shows one.
+    // A page with a picture on top - titled, as every page of the app is (its view model), which the
+    // bar draws: the first page has none, so the bar appears with this one.
     private static ZoomImage ShowPicture(MainView main)
     {
         var picture = new ZoomImage { Source = new WriteableBitmap(new PixelSize(40, 40), new Vector(96, 96)) };
-        _ = main.PushAsync(new ContentPage { Content = picture }, transition: null);
+        _ = main.PushAsync(new ContentPage { Header = new Titled("Picture", null), Content = picture }, transition: null);
         Dispatcher.UIThread.RunJobs();
         return picture;
     }
 
-    private static Button Gear(MainView main) =>
-        main.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("bar"));
+    private static Button SettingsRow(MainView main) =>
+        main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "SettingsRow");
 
     // A theme's row in Settings: the row holding the theme's name.
     private static Button ThemeButton(SettingsPage page, string theme) =>
