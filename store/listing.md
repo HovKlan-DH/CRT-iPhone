@@ -1,8 +1,10 @@
 # App Store listing - Classic Repair Toolbox for iPhone
 
 Everything App Store Connect asks for the first version, field by field, ready to paste. The texts shown on the
-App Store are in English (primary language: English (U.K.) or English (U.S.)). Screenshots: `screenshots/`, 6.9"
-(1320 x 2868), uploaded in their numbered order - the first three are what most people see.
+App Store are in English (primary language: English (U.S.)). Screenshots: `screenshots/medium/`
+(1206 x 2622), uploaded in their numbered order into the box "iPhone with Dynamic Island (medium display)", the one
+App Store Connect requires (December 2026) - the first three are what most people see. They are the 6.9" pictures in
+`screenshots/` (1320 x 2868) made smaller (`sips -z 2622 1206`); that box takes no 6.9" size.
 
 ## App information
 
@@ -82,6 +84,8 @@ Connect only, never here: this repository is public on GitHub, and only App Revi
 > Under "More" at the bottom of the first page: "Settings" - the theme, a click and vibration on taps, downloads over Wi-Fi only, the downloaded data's size with a way to delete it, and "Send anonymous usage statistics" (on at first - the daily check-in and board views described in About > Privacy and at https://classic-repair-toolbox.dk/privacy/); "Send feedback", which emails the developer; and "About".
 >
 > The app is the iPhone companion of the open-source desktop application Classic Repair Toolbox (https://github.com/HovKlan-DH/Classic-Repair-Toolbox) and shows the same data.
+>
+> "CRT", the name under the app's icon, is the short name of Classic Repair Toolbox, as the desktop application is known among its users.
 
 ## Age rating answers
 

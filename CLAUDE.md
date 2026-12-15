@@ -62,7 +62,9 @@ now and Android later. It is the project owner's first App Store app.
 - `store/` - the App Store listing: `listing.md`, every App Store Connect field ready to paste (its texts within
   Apple's limits); `release.md`, the steps from Apple's approval to the App Store and for each later version (the
   paid team's certificate and profile, the `dotnet publish` that makes the .ipa, Transporter, TestFlight - **every
-  upload raises the build number**, `ApplicationVersion`); and `screenshots/`, 6.9" (1320 x 2868, the size Apple requires), in upload order. Taken with
+  upload raises the build number**, `ApplicationVersion`); and `screenshots/`, 6.9" (1320 x 2868), in upload order, with
+  `screenshots/medium/` made from them for upload: App Store Connect's required iPhone box (December 2026) is
+  "iPhone with Dynamic Island (medium display)", which takes 1206 x 2622 and no 6.9" size. Taken with
   `CRT_START` in an iPhone 17 Pro Max simulator set to US English (`xcrun simctl spawn <udid> defaults write -g
   AppleLocale -string en_US`, then a reboot - the Mac's Danish clock showed "09.41"), its status bar fixed with
   `xcrun simctl status_bar <udid> override --time 9:41 --batteryState charged --batteryLevel 100 --cellularMode
@@ -73,7 +75,15 @@ now and Android later. It is the project owner's first App Store app.
   `...|Bottom (replica)|net:~{RESET}|zoom:2.4@0.715,0.4`); Settings, last, with `CRT_START="Settings"` and the
   simulator's own downloaded data counted (owner request, 2026-12-14). Installing the app again moves its data folder, so ask
   `get_app_container` again before writing its `settings.json`. Retaken when a page they show changes, then made RGB
-  without an alpha channel (`swift tools/store-screenshots/flatten.swift store/screenshots/*.png`).
+  without an alpha channel (`swift tools/store-screenshots/flatten.swift store/screenshots/*.png`), and the medium
+  ones made anew (`sips -z 2622 1206 <picture> --out store/screenshots/medium/<picture>`).
+- **Every change the App Store must hear about goes into `store/next-version.md` as it is made** (owner request,
+  2026-12-15, after the first submission: "be sure that you now catch all changes and where I need to update what in
+  the AppStore for the next version") - what changed and where in App Store Connect it goes, by `release.md`'s
+  table "What changed, and where it goes": a page a screenshot shows, a feature the description or review notes
+  name, what is sent to a server (App Privacy, the privacy manifest, About's Privacy, the website's policy), a new
+  permission, the minimum iOS, a computer added to the data, Apple's own new rules. The reply that makes such a change
+  says it was added there. At release, that file and `release.md`'s "Each later version" are the checklist.
 - `tests/CRT.Mobile.Tests/` - xunit v3, like the desktop CRT's tests. A test that needs real controls runs them on
   Avalonia's headless platform through `Shared/UiTest.cs`, and `Shared/Touch.cs` puts real touches on the window
   (Avalonia's own touch device: hit testing, capture, gesture recognisers, tap counting), since the desktop preview's
