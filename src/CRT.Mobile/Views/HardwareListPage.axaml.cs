@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using CRT.Mobile.Logic;
 using CRT.Mobile.ViewModels;
 
 namespace CRT.Mobile.Views;
@@ -35,9 +36,17 @@ public partial class HardwareListPage : ContentPage
         this.ClearWindowControls();
     }
 
+    // The card in the page's column, as the list under it (Logic/WideScreen.ColumnWidth): in the
+    // middle of an iPad's wide screen. Its left edge moves right only as far as the window controls
+    // need - in a column in the middle of the screen, they are left of it already. Both sit inside
+    // the safe area, which an iPhone turned sideways has at its sides: the column is in the middle
+    // of what that leaves, not of the page's whole width.
     private void ClearWindowControls()
     {
         double controls = WindowControls.Width?.Invoke() ?? 0;
-        this.TitleCard.Margin = new Thickness(16 + controls, 8, 16, 0);
+        Thickness safe = this.AutomaticallyApplySafeAreaPadding ? this.SafeAreaPadding : default;
+        double width = this.Bounds.Width - safe.Left - safe.Right;
+        double side = 16 + Math.Max(0, (width - 32 - WideScreen.ColumnWidth) / 2);
+        this.TitleCard.Margin = new Thickness(Math.Max(side, 16 + controls), 8, side, 0);
     }
 }

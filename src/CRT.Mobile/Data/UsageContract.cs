@@ -17,7 +17,7 @@ namespace CRT.Mobile.Data;
 //   day changes while the app runs (UsageReporter.CheckInAsync) -
 //   "control" saying "CRT", the operating system, its version and the CPU, and the day number
 //   (DayNumberField). The app's version is not in the form: it is the request's User-Agent
-//   ("CRT iPhone 1.0.0-alpha.1"), which the server reads as the version - it must hold "CRT " and
+//   ("CRT iPhone 1.0.0-alpha.1", "CRT iPad 1.1.0"), which the server reads as the version - it must hold "CRT " and
 //   only letters, digits and  ,.#()*[]!:/-  (its CheckInRules).
 //
 //   Board views - JSON reports, each a batch of views: a board on screen for
@@ -139,8 +139,9 @@ public static class UsageContract
 // ###########################################################################################
 // The phone a report comes from, as the check-in and every report describe it - the desktop
 // CRT's OnlineServices.DescribeMachine, with iOS and Android named, and the CPU in its words.
-// Version is "CRT iPhone 1.0.0-alpha.1": the desktop's is "CRT 2026.10.0", so the two are told
-// apart on the server.
+// Version is "CRT iPhone 1.0.0-alpha.1", or "CRT iPad 1.1.0" on an iPad (from version 1.1.0, which
+// runs on the iPad too): the desktop's is "CRT 2026.10.0", so the three are told apart on the
+// server, which keeps the version as it is sent.
 // ###########################################################################################
 public sealed record UsageMachine(string Version, string OsHighlevel, string OsVersion, string Cpu)
 {
@@ -153,7 +154,7 @@ public sealed record UsageMachine(string Version, string OsHighlevel, string OsV
             : OperatingSystem.IsLinux() ? "Linux"
             : "Unknown";
 
-        string phone = OperatingSystem.IsIOS() ? "iPhone" : OperatingSystem.IsAndroid() ? "Android" : "phone preview";
+        string phone = OperatingSystem.IsIOS() ? UsageMachine.AppleKind(ThisDevice.ModelCode) : OperatingSystem.IsAndroid() ? "Android" : "phone preview";
 
         string cpu = RuntimeInformation.ProcessArchitecture switch
         {
@@ -167,6 +168,11 @@ public sealed record UsageMachine(string Version, string OsHighlevel, string OsV
         // As the desktop's: "iOS 27.2.0" on an iPhone (seen in the simulator, 2026-12-11).
         return new UsageMachine($"CRT {phone} {appVersion}", os, RuntimeInformation.OSDescription, cpu);
     }
+
+    // "iPad" for an iPad's model code ("iPad14,9", or iOS's own "iPad" where uname gave none -
+    // IosDevice), "iPhone" for any other: the app ran on the iPhone alone up to 1.0.0.
+    internal static string AppleKind(string? modelCode) =>
+        modelCode?.StartsWith("iPad", StringComparison.Ordinal) == true ? "iPad" : "iPhone";
 }
 
 // One report: a batch of views from one phone. BatchId is new for each batch, never for a phone.

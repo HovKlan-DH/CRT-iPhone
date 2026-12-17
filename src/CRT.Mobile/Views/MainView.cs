@@ -154,6 +154,8 @@ public sealed class MainView : NavigationPage, INavigator
         if (TopLevel.GetTopLevel(this) is { } window)
             window.RequestedThemeVariant = AppTheme.VariantOf(this.settings.Theme);
 
+        LaunchScreen.Follow(this.settings.Theme);
+
         // A style's setters are read once, so a new style replaces the last.
         if (this.tapFeedback is not null)
             this.Styles.Remove(this.tapFeedback);
@@ -272,10 +274,17 @@ public sealed class MainView : NavigationPage, INavigator
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        this.ClearWindowControls();
+        this.FitToScreen();
     }
 
-    private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e) => this.ClearWindowControls();
+    private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e) => this.FitToScreen();
+
+    // Every page below the status bar (StatusBar) and the bars' rows right of the window controls.
+    private void FitToScreen()
+    {
+        StatusBar.KeepBelow?.Invoke();
+        this.ClearWindowControls();
+    }
 
     // The top bar's back arrow, title and buttons right of the iPad's window controls
     // (WindowControls); the bar's background still reaches the edge.

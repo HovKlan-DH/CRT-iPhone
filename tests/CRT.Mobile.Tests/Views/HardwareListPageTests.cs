@@ -5,6 +5,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CRT.Mobile.Data;
+using CRT.Mobile.Logic;
 using CRT.Mobile.Tests.Shared;
 using CRT.Mobile.ViewModels;
 using CRT.Mobile.Views;
@@ -29,12 +30,16 @@ public sealed class HardwareListPageTests : IDisposable
     // beside it, its name - on one line (owner requests, 2026-12-15), made smaller rather than
     // wrapped on a narrow iPhone - what the app is and how much the list holds; right of an iPad's
     // window controls. No gear: Settings is a section under the computers, its row like theirs,
-    // there before the list has come too.
+    // there before the list has come too. On an iPad's wide screen, the card in the page's column
+    // in the middle (version 1.1.0): 672 wide, its left edge moved right only where the window
+    // controls reach past the column.
     [Theory]
-    [InlineData(820, 0)]
-    [InlineData(375, 0)]
-    [InlineData(320, 70)]
-    public void The_title_card_is_at_the_top_and_settings_a_section_under_the_computers(double width, double controls)
+    [InlineData(375, 0, 16, 359)]
+    [InlineData(320, 70, 86, 304)]
+    [InlineData(820, 0, 74, 746)]
+    [InlineData(1000, 66, 164, 836)]
+    [InlineData(750, 66, 82, 711)]
+    public void The_title_card_is_at_the_top_and_settings_a_section_under_the_computers(double width, double controls, double left, double right)
     {
         UiTest.Run(() =>
         {
@@ -64,8 +69,8 @@ public sealed class HardwareListPageTests : IDisposable
 
                 // The card at the top, right of the window controls.
                 Assert.Equal(8, cardAt.Top, precision: 3);
-                Assert.Equal(16 + controls, cardAt.Left, precision: 3);
-                Assert.Equal(width - 16, cardAt.Right, precision: 3);
+                Assert.Equal(left, cardAt.Left, precision: 3);
+                Assert.Equal(right, cardAt.Right, precision: 3);
 
                 // The icon at the card's edge, the name beside it: on one line, at its own size where
                 // there is room and smaller where there is not, never wrapped, and whole in the card.
@@ -92,6 +97,11 @@ public sealed class HardwareListPageTests : IDisposable
                 Rect lastComputerAt = HardwareListPageTests.OnScreen(computers[^1], window);
                 Rect headingAt = HardwareListPageTests.OnScreen(heading, window);
                 Assert.True(headingAt.Top > lastComputerAt.Bottom, $"The heading is at {headingAt.Top}, over the last computer ending at {lastComputerAt.Bottom}.");
+
+                // The list in the card's column: ending where the card ends, and starting where it
+                // starts but where the window controls moved the card.
+                Assert.Equal(cardAt.Right, lastComputerAt.Right, precision: 3);
+                Assert.Equal(controls == 0 ? cardAt.Left : Math.Max(16, (width - WideScreen.ColumnWidth) / 2), lastComputerAt.Left, precision: 3);
                 Assert.True(HardwareListPageTests.OnScreen(more[0], window).Top > headingAt.Bottom, "The first row is over its heading.");
 
                 for (int row = 0; row < more.Count; row++)
@@ -121,6 +131,44 @@ public sealed class HardwareListPageTests : IDisposable
                     _ = main.PopAsync();
                     UiTest.WaitFor(() => main.CurrentPage == page);
                 }
+            }
+            finally
+            {
+                WindowControls.Width = null;
+                window.Close();
+            }
+        });
+    }
+
+    // An iPhone turned sideways keeps the page inside its safe area (62 pt at each side on an
+    // iPhone 17 Pro Max), and the card and the list under it share one column inside it - the card
+    // once worked its column out from the page's whole width, and stopped 62 pt short of the list
+    // at each side.
+    [Theory]
+    [InlineData(956, 62, 0)]
+    [InlineData(1200, 62, 66)]
+    public void The_title_card_and_the_list_share_one_column_inside_the_safe_area(double width, double safeSide, double controls)
+    {
+        UiTest.Run(() =>
+        {
+            WindowControls.Width = () => controls;
+            (Window window, MainView main) = this.Start(this.server.ClientCachingIn(this.cache.Path), width);
+
+            try
+            {
+                var page = Assert.IsType<HardwareListPage>(main.CurrentPage);
+                var list = (HardwareListViewModel)page.DataContext!;
+                UiTest.WaitFor(() => list.Hardware.Count == 2 && !list.IsLoading);
+                page.SafeAreaPadding = new Thickness(safeSide, 0, safeSide, 20);
+                window.UpdateLayout();
+
+                Rect cardAt = HardwareListPageTests.OnScreen(page.FindControl<Border>("TitleCard")!, window);
+                Rect lastComputerAt = HardwareListPageTests.OnScreen(HardwareListPageTests.Rows(page)[^1], window);
+                double columnLeft = safeSide + Math.Max(16, (width - 2 * safeSide - WideScreen.ColumnWidth) / 2);
+
+                Assert.Equal(columnLeft, lastComputerAt.Left, precision: 3);
+                Assert.Equal(Math.Max(columnLeft, safeSide + 16 + controls), cardAt.Left, precision: 3);
+                Assert.Equal(lastComputerAt.Right, cardAt.Right, precision: 3);
             }
             finally
             {

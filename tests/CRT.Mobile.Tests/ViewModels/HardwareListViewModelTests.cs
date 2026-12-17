@@ -299,6 +299,6 @@ public sealed class HardwareListViewModelTests : IDisposable
         const string Path = "/private/var/mobile/Containers/Data/Application/Library/Caches/CRT-Mobile/main.json";
 
         foreach (Exception gone in (Exception[])[new FileNotFoundException($"Could not find file '{Path}'."), new DirectoryNotFoundException($"Could not find a part of the path '{Path}'.")])
-            Assert.Equal("The data saved on this phone changed while it was read. Try again.", PageViewModel.ProblemWith(gone));
+            Assert.Equal("The data saved on this device changed while it was read. Try again.", PageViewModel.ProblemWith(gone));
     }
 }

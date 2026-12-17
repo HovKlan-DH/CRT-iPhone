@@ -8,7 +8,7 @@
     <!-- Only the paragraphs on screen are drawn (VirtualizingStackPanel): SkiaSharp's notices are
          some 460, all of which would be laid out before the page showed. -->
     <ScrollViewer x:Name="Scroller">
-        <ItemsControl x:Name="ParagraphList" ItemsSource="{Binding Paragraphs}" Margin="16,12,16,24">
+        <ItemsControl x:Name="ParagraphList" Classes="column" ItemsSource="{Binding Paragraphs}" Margin="16,12,16,24">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                     <VirtualizingStackPanel />

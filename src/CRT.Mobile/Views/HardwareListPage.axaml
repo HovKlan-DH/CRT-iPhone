@@ -47,8 +47,8 @@
              back to the screen. -->
         <controls:PullToRefresh x:Name="Pull">
             <ScrollViewer>
-                <StackPanel Margin="0,0,0,24">
-                    <TextBlock Classes="heading" Text="Computers" Margin="20,16,16,8"
+                <StackPanel Classes="column" Margin="16,0,16,24">
+                    <TextBlock Classes="heading" Text="Computers" Margin="4,16,0,8"
                                IsVisible="{Binding Counts, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <Border Classes="listCard">
                         <ItemsControl ItemsSource="{Binding Hardware}">
@@ -72,7 +72,7 @@
                          2026-12-15: About and the feedback moved here from Settings, below its row,
                          About last, under a heading for all three, and no text under the rows) -
                          there while the list loads or cannot be had, too. -->
-                    <TextBlock Classes="heading" Text="More" Margin="20,24,16,8" />
+                    <TextBlock Classes="heading" Text="More" Margin="4,24,0,8" />
                     <Border Classes="listCard">
                         <StackPanel>
                             <Button x:Name="SettingsRow" Classes="row" Command="{Binding OpenSettingsCommand}">

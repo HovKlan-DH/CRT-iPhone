@@ -13,6 +13,6 @@
          (CRT.Mobile.iOS.csproj's ApplicationDisplayVersion) - and a version with a label belongs
          in TestFlight, never in the App Store (owner decision, 2026-12-12: the first public
          version is 1.0.0; App Review guideline 2.2 keeps betas out of the store). -->
-    <Version>1.0.0</Version>
+    <Version>1.1.0-alpha.1</Version>
   </PropertyGroup>
 </Project>

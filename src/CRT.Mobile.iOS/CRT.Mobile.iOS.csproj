@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-  The iPhone app: it only starts CRT.Mobile. Its name on the home screen is in Info.plist; its
-  bundle id, version and build number are here.
+  The iPhone app: it only starts CRT.Mobile. Its name on the home screen, bundle id, version and
+  build number are here.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -20,6 +20,15 @@
     free Apple ID's team from ever registering the real id, which the paid team needs.
     -->
     <ApplicationId>dk.classic-repair-toolbox.crt</ApplicationId>
+
+    <!--
+    The name under the icon on the home screen (the App Store's name is set in App Store Connect):
+    "CRT", and "CRT Dev" for the build under the developer's own id, so the phone tells it apart
+    from the App Store's and TestFlight's (owner request, 2026-12-17). Here rather than in
+    Info.plist, where it would win over this.
+    -->
+    <ApplicationTitle>CRT</ApplicationTitle>
+    <ApplicationTitle Condition="'$(ApplicationId)' == 'dk.classic-repair-toolbox.crt.dev'">CRT Dev</ApplicationTitle>
 
     <!--
     The version people see is Directory.Build.props' Version, which the About page shows whole -
@@ -54,5 +63,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CRT.Mobile\CRT.Mobile.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The launch screen's icon (Resources/LaunchScreen.xib): the app's icon inside the app, the
+         shared project's own file rather than a copy of it. -->
+    <BundleResource Include="..\CRT.Mobile\Assets\CRT-icon-512.png" LogicalName="LaunchLogo.png" Link="Resources\LaunchLogo.png" />
   </ItemGroup>
 </Project>

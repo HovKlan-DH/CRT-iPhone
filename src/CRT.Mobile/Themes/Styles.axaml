@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:logic="using:CRT.Mobile.Logic">
     <!-- App.axaml includes this, and so does the tests' app (tests/CRT.Mobile.Tests/Shared/UiTest.cs),
          so a test's controls look and are laid out as the phone's are. -->
 
@@ -79,11 +80,10 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
-    <!-- Rows in a rounded card, in from the screen's edges: the first page's hardware and a
-         hardware's boards (owner's choice, 2026-12-15). No line under the last row: the card's
-         edge ends it. -->
+    <!-- Rows in a rounded card, in from the screen's edges (the page's column, .column below): the
+         first page's hardware and a hardware's boards (owner's choice, 2026-12-15). No line under
+         the last row: the card's edge ends it. -->
     <Style Selector="Border.listCard">
-        <Setter Property="Margin" Value="16,0" />
         <Setter Property="CornerRadius" Value="14" />
         <Setter Property="Background" Value="{DynamicResource Card_Bg}" />
         <Setter Property="ClipToBounds" Value="True" />
@@ -96,6 +96,15 @@
     </Style>
     <Style Selector="Border.listCard > StackPanel > Button.row:nth-last-child(1)">
         <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <!-- A page's rows and words in a column of their own in the middle of an iPad's wide screen
+         (Logic/WideScreen.ColumnWidth), 16 points in from the screen's edges where the screen is
+         narrower: on what a page's ScrollViewer holds, so the ScrollViewer keeps the whole width -
+         a finger beside the column scrolls the page too, and its bar stays at the screen's edge. On
+         an iPhone a page is narrower than the column, which then fills it as before. -->
+    <Style Selector=":is(Control).column">
+        <Setter Property="MaxWidth" Value="{x:Static logic:WideScreen.ColumnWidth}" />
     </Style>
 
     <!-- A row inside a panel that has its own margins: no padding at the sides. -->

@@ -10,9 +10,11 @@ namespace CRT.Mobile.iOS;
 //
 // *** AN IPAD ONLY (2026-12-14). *** An iPhone's rounded screen corners adapt the safe area too:
 // upright, an iPhone 17 Pro Max's was 18 pt in at the left, which pushed every bar's title and back
-// arrow 18 pt right. The app is for the iPhone alone (Info.plist's UIDeviceFamily), so on an iPad
-// it runs as an iPhone app too, and the interface idiom says "phone" there as well: the model names
-// the device itself.
+// arrow 18 pt right. The model names the device itself: up to version 1.0.0 the app was for the
+// iPhone alone (Info.plist's UIDeviceFamily), and on an iPad the interface idiom said "phone" too.
+// An iPad's own rounded corners adapt it a little as well - 9.5 pt upright on a 13" iPad Pro, 66 with
+// its window controls sideways (measured 2026-12-16) - which moves the bars' rows no more than
+// UIKit moves its own.
 // ###########################################################################################
 internal static class IosWindowControls
 {
@@ -27,10 +29,17 @@ internal static class IosWindowControls
 
     private static bool OnAnIPad() => UIDevice.CurrentDevice.Model.StartsWith("iPad", StringComparison.Ordinal);
 
-    // The view Avalonia draws the app in: its window's root view. The scene in front first, and only
-    // windows at the normal level - a keyboard's window sits above the app's, with insets that are
-    // not the app's (code review, 2026-12-13) - the key one when there is one.
+    // The view Avalonia draws the app in: its window's root view.
     private static UIView? AppView()
+    {
+        UIWindow? window = IosWindowControls.AppWindow();
+        return window?.RootViewController?.View ?? window;
+    }
+
+    // The app's window (IosStatusBar's too): the scene in front first, and only windows at the
+    // normal level - a keyboard's window sits above the app's, with insets that are not the app's
+    // (code review, 2026-12-13) - the key one when there is one.
+    internal static UIWindow? AppWindow()
     {
         UIWindow[] windows = UIApplication.SharedApplication.ConnectedScenes.ToArray()
             .OfType<UIWindowScene>()
@@ -38,8 +47,6 @@ internal static class IosWindowControls
             .SelectMany(scene => scene.Windows)
             .Where(window => !window.Hidden && window.WindowLevel == UIWindowLevel.Normal)
             .ToArray();
-        UIWindow? window = windows.FirstOrDefault(w => w.IsKeyWindow) ?? windows.FirstOrDefault();
-
-        return window?.RootViewController?.View ?? window;
+        return windows.FirstOrDefault(w => w.IsKeyWindow) ?? windows.FirstOrDefault();
     }
 }

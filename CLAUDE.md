@@ -2,7 +2,7 @@
 
 ## What this is
 
-The phone version of **Classic Repair Toolbox** (CRT): pick a hardware and a board, see its schematics, zoom in, tap a
+The phone and iPad version of **Classic Repair Toolbox** (CRT): pick a hardware and a board, see its schematics, zoom in, tap a
 component to see what it is. It shows the same data as the desktop CRT (`../Classic-Repair-Toolbox`, Avalonia/.NET
 10), but shares no code with it - only the data it publishes. Built with Avalonia, so one shared project serves iOS
 now and Android later. It is the project owner's first App Store app.
@@ -20,10 +20,34 @@ now and Android later. It is the project owner's first App Store app.
   set as `Data/MobileData.InUse`), and gives its requests iOS's handler without iOS's own HTTP cache (`IosHttp.cs`,
   set as `Data/PlatformHttp.Handler` - with that cache iOS answered the app's checks itself, with a day-old list;
   the Mac preview's .NET handler keeps none, so only the simulator or the phone shows it), and pauses the phone's
-  Auto-Lock for it (UIKit's idle timer, set as `Views/AutoLock.Pause` in `AppDelegate`). The home-screen name is in its `Info.plist`; the bundle id and build number in its `.csproj`; the
-  version (`1.0.0`) in `Directory.Build.props`, which About and the feedback mail's subject show whole and
-  the App Store gets only the numbers of (`1.0.0`, its `ApplicationDisplayVersion` - the App Store refuses a
-  label). **The version must be `CHANGELOG.md`'s newest** (`ChangelogTests`): the repository's changelog, written by
+  Auto-Lock for it (UIKit's idle timer, set as `Views/AutoLock.Pause` in `AppDelegate`). The home-screen name, the bundle id and the build number are in its `.csproj` - the name "CRT",
+  and **"CRT Dev" for the developer's own build** (`ApplicationTitle`, from the `.dev` id; owner request, 2026-12-17:
+  the phone holds the App Store's, TestFlight's and the developer's app side by side) - and the
+  version (`1.1.0-alpha.1`) in `Directory.Build.props`, which About, the launch screen and the feedback mail's subject
+  show whole and the App Store gets only the numbers of (`1.1.0`, its `ApplicationDisplayVersion` - the App Store
+  refuses a label; a version with a label goes no further than TestFlight). **The launch screen**
+  (`Resources/LaunchScreen.xib`, owner request, 2026-12-17) shows the app's icon inside the app (the shared
+  project's `Assets/CRT-icon-512.png`, bundled as `LaunchLogo.png`), its name and "Version **<version>**" (the
+  version bold, two labels: one label partly bold came out empty): iOS draws it before any code runs, so the
+  version is written into it, and `LaunchScreenTests` fails until it matches `Directory.Build.props`. It follows the
+  phone's light or dark mode in **iOS's own system colours** - white and black, in dark mode black rather than the
+  dark theme's #201C1A - because an asset catalog's named colours (the app's own, with a dark value each) never
+  reached it: iOS drew their light fallback in both modes (owner request for dark mode, 2026-12-17). iOS keeps a
+  light and a dark picture of it per orientation in the app's `Library/SplashBoard/Snapshots/... {DEFAULT GROUP}`,
+  drawn one after another in the seconds after an install, and shows the one for the phone's mode. **So the app
+  makes it follow its own Settings > Theme** (owner request, 2026-12-17: "I want the initial start screen to follow
+  whatever setting is in CRT"): with Light or Dark it puts that theme's picture in both places, with System each its
+  own again - at the start, after a theme is tapped and when the app goes to the background (`Views/LaunchScreen`,
+  `Data/LaunchPictures`, `IosLaunchScreen`), keeping iOS's own pictures packed in `Application
+  Support/CRT-Mobile/launch-screen` (about 100 KB each on an iPhone 13 mini, whose pictures are 2.9 MB). Apple
+  documents none of it - seen working in iOS 26's simulator and on the owner's iPhone, 2026-12-17 - so a folder
+  that looks any other way is left alone, and the start screen then follows the phone's mode. The pictures are how
+  to check it: a simulator's open with `sips`; a phone's, copied with `xcrun devicectl device copy from
+  --domain-type appDataContainer --source "Library/SplashBoard/Snapshots/<bundle id> - {DEFAULT GROUP}"` while it is
+  unlocked, are Apple's chunked KTX ("AAPL", chunks of length, tag, data) holding ASTC 4x4 blocks that neither
+  `sips` nor Metal decodes - but the `astc` chunk's first block (after a 4-byte prefix) is a flat colour, `FC FD`
+  then six `FF`, whose bytes 8-15 are the corner's R, G, B, A as 16-bit numbers (the simulator's are LZFSE-packed,
+  an `LZFS` chunk, whose unpacked data starts with that block). **The version must be `CHANGELOG.md`'s newest** (`ChangelogTests`): the repository's changelog, written by
   hand in the desktop CRT's form (the comment at its top shows it), embedded in the app and shown on About
   (`Logic/Changelog.cs` reads it, `Views/ChangelogLineTemplate.cs` draws it). The home-screen icon is **`AppIcon.icon`, an
   Icon Composer icon** whose one layer is the desktop CRT's `Assets/CRT-icons/CRT-AppStore.png` as it is (owner
@@ -76,7 +100,24 @@ now and Android later. It is the project owner's first App Store app.
   simulator's own downloaded data counted (owner request, 2026-12-14). Installing the app again moves its data folder, so ask
   `get_app_container` again before writing its `settings.json`. Retaken when a page they show changes, then made RGB
   without an alpha channel (`swift tools/store-screenshots/flatten.swift store/screenshots/*.png`), and the medium
-  ones made anew (`sips -z 2622 1206 <picture> --out store/screenshots/medium/<picture>`).
+  ones made anew (`sips -z 2622 1206 <picture> --out store/screenshots/medium/<picture>`). **From 1.1.0 the store
+  gets them with a caption** (owner decision, 2026-12-17): `tools/store-screenshots/caption.swift` draws each under a
+  line saying what it shows, on the desktop's dark background, its texts and the upload order in
+  `store/screenshots/captions.txt` (moving a line rearranges the pictures) - `swift tools/store-screenshots/caption.swift
+  store/screenshots/captions.txt store/screenshots store/screenshots/captioned/iphone 1206 2622`, and the iPad's from
+  `store/screenshots/ipad` into `captioned/ipad` at 2064 2752; made again whenever a screenshot, a caption or the
+  order changes. The iPad's are taken in the iPad Pro 13-inch (M5) simulator (its screenshots are the store's
+  2064 x 2752) set to **Full Screen Apps** (its own Settings > Multitasking & Gestures): windowed, iPadOS draws a
+  resize handle in the corner and the app's name in the status bar. The same eight `CRT_START`s and settings as the
+  iPhone's, into `store/screenshots/ipad/<number>-<name>.png`, then flattened; with the simulator's Settings app
+  closed first, or the status bar shows a link back to it. The **iPhone Duo**'s the same way in its simulator, with
+  `xcrun simctl io <udid> screenshot --display=primary` for the outer display (1398 x 2034, the simulator starts
+  folded) and `--display=primary-1` for the inner one (once unfolded in DeviceHub - `screenConfig power off` on the
+  outer display does not unfold it), into `store/screenshots/duo-outer/` and `duo-inner/`. **Unfolded, the inner
+  display is wide** (2853 x 2007, seen 2026-12-17; the app's own turn upright, `CRT_LANDSCAPE=<seconds>`, does not
+  stand it up), so the schematic pages there follow the sideways rule: the schematic alone, no bar, no panel - kept
+  so on purpose, folded the outer display shows the panel - and the store gets the outer display's set only (owner
+  decision, 2026-12-17).
 - **Every change the App Store must hear about goes into `store/next-version.md` as it is made** (owner request,
   2026-12-15, after the first submission: "be sure that you now catch all changes and where I need to update what in
   the AppStore for the next version") - what changed and where in App Store Connect it goes, by `release.md`'s
@@ -129,12 +170,31 @@ now and Android later. It is the project owner's first App Store app.
   the shared project as `Views/WindowControls.Width`; 66 pt on an iPad Air 11"), and **an iPhone's is 0 because
   the device's model is asked first**: an iPhone's rounded screen corners adapt the safe area too (18 pt upright on
   an iPhone 17 Pro Max, which pushed every bar's title and back arrow right until 2026-12-14), and the app, made
-  for the iPhone alone, has the phone idiom on an iPad as well. `MainView`
+  for the iPhone alone up to 1.0.0, had the phone idiom on an iPad as well. An iPad's own corners count a little
+  (9.5 pt upright on a 13" iPad Pro, 66 sideways, measured 2026-12-16). `MainView`
   moves the navigation bar's row right by it (the row's margin: on iOS Avalonia sets the bar's own padding to the
   safe area). The pages without a bar keep clear of them themselves: the first page's title card
   (`HardwareListPage.ClearWindowControls`), and what is over the schematic's picture turned sideways
   (`SchematicPage.PlaceOverPicture`). Seen in the iPad Air
   11-inch simulator, which opens the app in a window.
+- **The iPad, from version 1.1.0** (owner request, 2026-12-16: "What will it take to have this released for iPads
+  also?"; `Info.plist`'s `UIDeviceFamily` 1 and 2, every orientation on the iPad, no `UIRequiresFullScreen` - so
+  windows of any size). Every rule goes by the window's size, never the device (`Logic/WideScreen.cs`, which an
+  iPhone never meets): the list and text pages keep to a **column 672 pt wide in the middle** (`.column` in
+  `Themes/Styles.axaml`, on what each page's ScrollViewer holds, which keeps the whole width; the first page's
+  title card in `HardwareListPage.ClearWindowControls`); and **a board's schematics side by side**, as many a row as
+  fit at 320 pt (`Controls/TileGrid.cs`; one on an iPhone upright, two sideways). **The schematic turned sideways
+  keeps the phone's whole-screen rule on an iPad too** (below; owner request, 2026-12-16: "I still want to see only
+  the schematic image, and not the component info. In this mode it is more focused on the schematic image") - the
+  component panel beside the schematic, with the bar kept, was built first and taken out. The simulator cannot
+  turn an iPad: `CRT_LANDSCAPE` turns it only with `UIRequiresFullScreen` set in `Info.plist` for the try (and
+  taken out again) - iPadOS refuses a windowed app's own turn ("The current windowing mode does not allow for
+  programmatic changes to interface orientation"). **Turned
+  so, iOS gave a 13" iPad a safe area 10 pt high at the top under a status bar 32 pt high** (2026-12-16), and every
+  bar's subtitle was drawn under the status bar's date: the iOS app adds the difference to the safe area
+  (`src/CRT.Mobile.iOS/IosStatusBar.cs`, UIKit's `AdditionalSafeAreaInsets`, handed to the shared project as
+  `Views/StatusBar.KeepBelow`, which `MainView` calls when the window turns or changes size). Whether a real iPad
+  turned by hand does the same is not known - only the simulator was seen.
 
 ## The data is the desktop CRT's public API
 
@@ -278,7 +338,7 @@ would - the simulator has no command for it: `SIMCTL_CHILD_CRT_LANDSCAPE=1 xcrun
 `CRT_START`. Every page was checked in landscape on 2026-12-13 (the app allows it on the iPhone) and none was broken;
 the schematic page's own landscape view came after, as the owner asked (below).
 Set to a number of seconds (`SIMCTL_CHILD_CRT_LANDSCAPE=20`), it turns the app upright again that long after the start,
-to see a page come back. **Turned sideways, the schematic page has the whole screen** (owner request, 2026-12-13): no
+to see a page come back. **Turned sideways, the schematic page has the whole screen**, on a phone and an iPad alike (owner requests, 2026-12-13, and for the iPad 2026-12-16): no
 navigation bar, no hint or component panel - both back upright (`SchematicPage.FitTo`, from the window's shape, not
 the page's, which the bar changes); the way back is the swipe from the left edge, whose 20 pt the picture then
 leaves to it (`ZoomImage.LeavesEdgeToSwipeBack`). The picture goes edge to edge,
@@ -324,7 +384,8 @@ reply says so. A change only to tests or notes such as this file needs no instal
 Signed with the owner's free Apple ID ("Personal Team"), **under the bundle id `dk.classic-repair-toolbox.crt.dev`**,
 never the real one: an id a free team registers may then be refused to the paid team, and the real id is permanent.
 The real id is the iOS project's `ApplicationId` (not in Info.plist, where it would win), so the command line
-can give the dev one.
+can give the dev one - and with it the home-screen name "CRT Dev", which tells it from the App Store's and
+TestFlight's "CRT".
 
 Only Xcode can make the certificate and the provisioning profile, so `tools/xcode-signing/` is a tiny Xcode project
 for the dev id, with the owner's team chosen in it (2026-12-11). **A free profile lasts 7 days**; after that the app

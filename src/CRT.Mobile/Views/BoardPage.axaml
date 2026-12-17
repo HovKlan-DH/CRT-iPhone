@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CRT.Mobile.ViewModels"
              xmlns:views="using:CRT.Mobile.Views"
+             xmlns:controls="using:CRT.Mobile.Controls"
              x:Class="CRT.Mobile.Views.BoardPage"
              x:DataType="vm:BoardViewModel"
              Header="{Binding}">
@@ -15,11 +16,20 @@
                            IsVisible="{Binding RevisionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
                 <!-- Each schematic a tile: its name on a strip at the top in the desktop's thumbnail
-                     colours, the picture under it, in a dark grey frame (owner request, 2026-12-11). -->
+                     colours, the picture under it, in a dark grey frame (owner request, 2026-12-11).
+                     As many side by side as fit (TileGrid; one on an upright iPhone), each taking a
+                     tap out to the screen's edge or to the next tile - its 16 points at each side
+                     part of it - and its frame as high as the row's highest, so a name on two lines
+                     leaves the row's frames level. -->
                 <ItemsControl ItemsSource="{Binding Schematics}" Margin="0,4,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <controls:TileGrid />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SchematicItem">
-                            <Button Classes="row" BorderThickness="0" Padding="16,6" Command="{Binding OpenCommand}">
+                            <Button Classes="row" BorderThickness="0" Padding="16,6" VerticalAlignment="Stretch" Command="{Binding OpenCommand}">
                                 <Border BorderBrush="{DynamicResource TileBorder}" BorderThickness="1.5" CornerRadius="6" ClipToBounds="True">
                                     <DockPanel>
                                         <!-- Rounded at the top as the frame is inside its line (6 - 1.5):

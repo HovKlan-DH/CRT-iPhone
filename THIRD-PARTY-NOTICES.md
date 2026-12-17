@@ -1,6 +1,6 @@
 # Third-party notices
 
-Classic Repair Toolbox for iPhone is licensed under the GNU General Public License v3 - see
+Classic Repair Toolbox for iPhone and iPad is licensed under the GNU General Public License v3 - see
 [LICENSE](LICENSE), and the "Additional permission under GNU GPL version 3 section 7" at the end of
 it, which lets the app, and code contributed to it, be passed on through an app store such as
 Apple's App Store.

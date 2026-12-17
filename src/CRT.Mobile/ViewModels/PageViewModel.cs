@@ -41,14 +41,15 @@ public interface INavigator
 // ###########################################################################################
 public abstract partial class PageViewModel : ObservableObject, IDisposable
 {
-    public const string NoConnectionNotice = "No connection - showing what was saved on this phone.";
+    // "This device", not "this phone": from version 1.1.0 the app runs on the iPad too.
+    public const string NoConnectionNotice = "No connection - showing what was saved on this device.";
 
     // The server is there but answered with an error, or with something that is not the data -
     // the connection is not what to check (2026-12-11).
-    public const string ServerFailingNotice = "classic-repair-toolbox.dk is not answering properly - showing what was saved on this phone.";
+    public const string ServerFailingNotice = "classic-repair-toolbox.dk is not answering properly - showing what was saved on this device.";
 
     // On mobile data with Settings' "Download over Wi-Fi only" (DataClient.UpdatesWait).
-    public const string UpdatesWaitForWifiNotice = "On mobile data - showing what was saved on this phone. Updates wait for Wi-Fi, as Settings asks.";
+    public const string UpdatesWaitForWifiNotice = "On mobile data - showing what was saved on this device. Updates wait for Wi-Fi, as Settings asks.";
 
     private readonly CancellationTokenSource closing = new();
 
@@ -167,7 +168,7 @@ public abstract partial class PageViewModel : ObservableObject, IDisposable
         // "Delete downloaded data" took a file as it was read or written - said without the
         // phone's own path (code review, 2026-12-15).
         FileNotFoundException or DirectoryNotFoundException =>
-            "The data saved on this phone changed while it was read. Try again.",
+            "The data saved on this device changed while it was read. Try again.",
         _ => $"Something went wrong: {e.Message}",
     };
 }

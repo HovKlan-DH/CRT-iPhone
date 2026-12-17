@@ -284,6 +284,46 @@ public sealed class MainViewTests : IDisposable
         });
     }
 
+    // The status bar (StatusBar, found 2026-12-16 in the 13" iPad simulator): turned sideways, iOS
+    // gave a safe area 10 pt high under a status bar 32 pt high, and the bar's subtitle was drawn
+    // under the status bar's date. The platform puts the difference back - asked again each time
+    // the window turns or changes size, as the status bar comes and goes with them.
+    [Fact]
+    public void Turned_or_resized_the_app_asks_to_keep_every_page_below_the_status_bar()
+    {
+        UiTest.Run(() =>
+        {
+            int asked = 0;
+            StatusBar.KeepBelow = () => asked++;
+            (Window window, MainView main) = this.Start();
+
+            try
+            {
+                MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, this.server.ClientCachingIn(this.cache.Path)));
+                Dispatcher.UIThread.RunJobs();
+
+                // Turned: width and height swapped.
+                asked = 0;
+                (window.Width, window.Height) = (window.Height, window.Width);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.True(asked > 0, "A turn did not ask to keep the pages below the status bar.");
+
+                // An iPad's window made narrower.
+                asked = 0;
+                window.Width -= 100;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.True(asked > 0, "A narrower window did not ask to keep the pages below the status bar.");
+            }
+            finally
+            {
+                StatusBar.KeepBelow = null;
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void A_theme_tapped_in_settings_turns_the_app_at_once()
     {
@@ -305,6 +345,36 @@ public sealed class MainViewTests : IDisposable
             finally
             {
                 window.Close();
+            }
+        });
+    }
+
+    // The start screen follows the app's theme (LaunchScreen): told it at the start and with every
+    // theme tapped in Settings.
+    [Fact]
+    public void The_start_screen_is_told_the_theme_at_the_start_and_when_one_is_tapped()
+    {
+        UiTest.Run(() =>
+        {
+            var told = new List<string>();
+            LaunchScreen.Follow = told.Add;
+            this.settings.Theme = AppTheme.Light;
+            Window? window = null;
+
+            try
+            {
+                (window, MainView main) = this.Start();
+                Assert.Contains(AppTheme.Light, told);
+
+                SettingsPage page = MainViewTests.Open<SettingsPage>(main, new SettingsViewModel(main, this.settings, this.server.ClientCachingIn(this.cache.Path)));
+                told.Clear();
+                new Touch(window).Tap(MainViewTests.ThemeButton(page, "Dark"));
+                Assert.Equal([AppTheme.Dark], told);
+            }
+            finally
+            {
+                LaunchScreen.Follow = _ => { };
+                window?.Close();
             }
         });
     }
@@ -382,7 +452,7 @@ public sealed class MainViewTests : IDisposable
                 AlertPopup alert = MainViewTests.Popup(main);
                 Assert.Equal(window.Bounds.Size, alert.Bounds.Size);
                 Assert.Equal(
-                    ["Delete downloaded data?", $"This deletes {saved.Text} from the phone. What you open next downloads again.", "Cancel", "Delete"],
+                    ["Delete downloaded data?", $"This deletes {saved.Text} from this device. What you open next downloads again.", "Cancel", "Delete"],
                     alert.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
                 Button delete = alert.FindControl<Button>("ActionButton")!;
                 Assert.Equal(FeedbackType.Haptic, PlatformFeedback.GetFeedbackType(delete));

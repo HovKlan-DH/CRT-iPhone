@@ -118,9 +118,9 @@ public sealed class AppTests : IDisposable
                 AppTests.PageAfter<AboutPage>(main);
 
                 AppTests.TapRow(touch, main, "Licences");
-                AppTests.TapRow(touch, main, "Classic Repair Toolbox for iPhone");
+                AppTests.TapRow(touch, main, "Classic Repair Toolbox for iPhone and iPad");
                 AppTests.PageAfter<LicencePage>(main);
-                Assert.Equal("Classic Repair Toolbox for iPhone", AppTests.ModelOf(main).Title);
+                Assert.Equal("Classic Repair Toolbox for iPhone and iPad", AppTests.ModelOf(main).Title);
 
                 Button back = AppTests.BackArrow(main);
                 touch.Tap(back);

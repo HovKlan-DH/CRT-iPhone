@@ -23,7 +23,7 @@ CLAUDE.md).
 | General | **App Review** | Apple's messages about a review - a rejection's reasons |
 | Trust & Safety | **App Privacy** | The privacy policy's address and the data the app collects - **Publish** after every change |
 | Trust & Safety | App Accessibility | Optional accessibility labels - not filled in |
-| Monetization | **Pricing and Availability** | Price and countries |
+| Monetization | **Pricing and Availability** | Price and countries; **iPhone and iPad Apps on Apple Silicon Macs** and **on Apple Vision Pro**, both unticked (owner decision, 2026-12-17: the desktop CRT, not this app, is to go to the Mac App Store) - leave them so |
 
 Outside the app, on App Store Connect's start page: **Business** - the agreements (the Free Apps Agreement runs
 2026-12-12 to 2027-12-13), the account's Digital Services Act answer (Agreements tab > Compliance), the legal entity
@@ -34,7 +34,9 @@ and the Paid Apps Agreement (only needed to sell).
 - **Product Page Information:**
   - **Header** and **Search Results**: iOS 27's optional wide pictures (3840 x 1646 or 5244 x 2950). Left empty.
   - **The screenshots box**, one tab per device. **iPhone with Dynamic Island (medium display)** is the required one
-    and takes 1206 x 2622 (`screenshots/medium/`). iPad and Apple Watch stay empty (the app is iPhone-only);
+    and takes 1206 x 2622 (`screenshots/captioned/iphone/` from 1.1.0, `screenshots/medium/` for 1.0.0). **iPad 13"
+    display** is required from 1.1.0, the first version with the iPad (2064 x 2752 or 2752 x 2064,
+    `screenshots/captioned/ipad/`); Apple Watch stays empty;
     **iPhone Duo** is needed from April 2027 (see "Good to know").
   - **What's New in This Version**: only from the second version on.
   - Promotional Text, Description, Keywords, Support URL, Marketing URL, **Version**, Copyright.
@@ -117,7 +119,7 @@ and the Paid Apps Agreement (only needed to sell).
 
 11. **Fill in App Store Connect from `listing.md`** (copy from VS Code's preview, ⇧⌘V, so the `>` marks stay out):
     - **App Information**: subtitle, categories, content rights, age rating.
-    - **Pricing and Availability**: Free, all countries and regions.
+    - **Pricing and Availability**: Free, all countries and regions; "Make this app available" unticked for Apple silicon Macs and for Apple Vision Pro (done 2026-12-17).
     - **App Privacy**: Edit > the privacy policy URL; Get Started > "Yes, we collect data" > the four data types;
       each type's **Set Up** (purpose, linked, tracking) as `listing.md`'s table has them; **Publish** - that
       publishes only these answers, not the app.
@@ -143,10 +145,14 @@ In this order. `next-version.md` is the list of what changed; this is where each
 **In the repository, before building:**
 
 1. Go through **`next-version.md`**.
-2. The new version in `Directory.Build.props` and as `CHANGELOG.md`'s newest entry (the tests fail otherwise).
+2. The new version in `Directory.Build.props`, as `CHANGELOG.md`'s newest entry and on the launch screen
+   (`src/CRT.Mobile.iOS/Resources/LaunchScreen.xib`'s "Version number" label) - the tests fail otherwise. **No label**
+   ("1.1.0", not "1.1.0-alpha.1") in a build for the App Store: About and the launch screen show the version whole.
 3. The build number raised (step 7).
 4. **Screenshots** retaken where a page they show has changed (CLAUDE.md says how): the 6.9" pictures in
-   `screenshots/`, then `screenshots/medium/` made from them. From April 2027 the iPhone Duo pictures too.
+   `screenshots/`, then `screenshots/medium/` made from them; the iPad's in `screenshots/ipad/` (from 1.1.0). From
+   April 2027 the iPhone Duo pictures too. Then the captioned sets made again from them (from 1.1.0; CLAUDE.md),
+   also when only a caption or the order changed - the order is `screenshots/captions.txt`'s lines.
 5. If the iOS project still has `<ValidateXcodeVersion>false</ValidateXcodeVersion>`, check whether .NET for iOS
    has caught up with the installed Xcode (`dotnet workload list`), and take it out if so.
 6. The certificate and profile still valid - both run to **2027-12-15**; after that, steps 3 - 4 again.
@@ -162,7 +168,8 @@ In this order. `next-version.md` is the list of what changed; this is where each
    | Field | What to do |
    |---|---|
    | **What's New in This Version** | Required for every update (up to 4000 characters): the changelog's entry, in plain words |
-   | Screenshots (medium display) | Carried over; replace the ones retaken, keeping the numbered order |
+   | Screenshots (medium display) | Carried over; replace them with `screenshots/captioned/iphone/` when retaken or reordered, in the files' order |
+   | iPad 13" screenshots | Required for a version with the iPad (from 1.1.0): `screenshots/captioned/ipad/`, in order; after that carried over |
    | iPhone Duo screenshots | Required from April 2027 for apps built with the iOS 27.1 SDK or later |
    | Promotional Text | Carried over; can also be changed at any time, without a review |
    | Description, Keywords | Carried over; change them as `next-version.md` says - they can only change with a version |
@@ -170,7 +177,7 @@ In this order. `next-version.md` is the list of what changed; this is where each
    | Copyright | The year, once a new one has begun (e.g. `2026-2027 Dennis Helligsø`) |
    | **Build** | Add Build > the new build |
    | App Review Information | Carried over; the notes changed when the way to a feature changed |
-   | Version Release | Manually |
+   | Version Release | Manually, with **Phased Release for Automatic Updates** on (owner decision, 2026-12-17): the update reaches those who update automatically over 7 days, and can be paused if a problem shows |
 
    **Save.**
 9. **The other pages - only when `next-version.md` names them**, plus a look for anything marked "New" or
@@ -214,7 +221,10 @@ Which changes App Store Connect must hear about. Each one goes into `next-versio
   with a password).
 - **iPhone Duo screenshots** (1398 x 2034 outer display, 2007 x 2853 inner): Apple's screenshot specifications say
   they are required from **April 2027** for any app built with the iOS 27.1 SDK or later. This app's builds use a
-  newer SDK, so the first version sent after that needs them - see the app on an iPhone Duo simulator first.
+  newer SDK, so the first version sent after that needs them. Made for 1.1.0 (`screenshots/captioned/duo-outer/`;
+  CLAUDE.md says how) - the outer display's set only: unfolded, the inner display is wide, so its schematic pages
+  show the schematic alone and the component and pin pictures would not match their captions (owner decision,
+  2026-12-17).
 - Apple usually raises the SDK every upload must be built with each spring; an Xcode update can then come before
   .NET for iOS supports it (as Xcode 27.3 did, December 2026).
 - The App Store's product page texts are English (U.S.) only.

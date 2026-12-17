@@ -68,7 +68,7 @@ public sealed class SettingsViewModelTests : IDisposable
         await page.DeleteDataCommand.ExecuteAsync(null);
 
         Assert.Equal(
-            [("Delete downloaded data?", "This deletes 1.5 MB from the phone. What you open next downloads again.", "Delete")],
+            [("Delete downloaded data?", "This deletes 1.5 MB from this device. What you open next downloads again.", "Delete")],
             this.navigator.Questions);
         Assert.Empty(Directory.EnumerateFiles(this.CacheFolder, "*", SearchOption.AllDirectories));
 

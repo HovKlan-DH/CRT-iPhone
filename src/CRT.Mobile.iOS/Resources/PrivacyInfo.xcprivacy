@@ -24,7 +24,8 @@ Privacy text describes it, and must match the "App Privacy" answers in App Store
   the server looks up from the address, which it then forgets) - for analytics, not linked to
   anyone, and only while "Send usage statistics" is on.
 - Email address and customer support (the feedback form; the address is optional) - for answering
-  the feedback, linked to the person when an address is given.
+  the feedback, linked to the person when an address is given. The text goes with the device's
+  model and iOS version under it (from 1.1.0), as part of the same support request.
 Nothing is used for tracking.
 -->
 <plist version="1.0">

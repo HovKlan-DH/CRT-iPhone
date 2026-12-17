@@ -24,7 +24,7 @@ public static partial class Licences
 {
     public static IReadOnlyList<Licence> All { get; } =
     [
-        new("Classic Repair Toolbox for iPhone", "GNU GPL v3, with an app store permission", "CRT.Mobile.LICENSE"),
+        new("Classic Repair Toolbox for iPhone and iPad", "GNU GPL v3, with an app store permission", "CRT.Mobile.LICENSE"),
         new("Avalonia", "MIT", "CRT.Mobile.Licences.Avalonia.txt"),
         new("Inter (the font)", "SIL Open Font License 1.1", "CRT.Mobile.Licences.Inter.txt"),
         new("CommunityToolkit.Mvvm", "MIT", "CRT.Mobile.Licences.CommunityToolkit.Mvvm.txt"),

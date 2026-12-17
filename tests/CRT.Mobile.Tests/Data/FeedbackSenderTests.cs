@@ -13,7 +13,8 @@ public sealed class FeedbackSenderTests
     [Fact]
     public async Task Feedback_goes_as_the_desktops_form_and_Success_means_sent()
     {
-        string? problem = await this.server.Sender("iPhone version 1.0.0-alpha.1").SendAsync("  me@example.com ", " It works.\n", TestContext.Current.CancellationToken);
+        string? problem = await this.server.Sender("mobile version 1.1.0-alpha.1", "Hardware: iPhone 13 mini\nOS: 26.6.2")
+            .SendAsync("  me@example.com ", " It works.\n", TestContext.Current.CancellationToken);
 
         Assert.Null(problem);
         (HttpMethod method, Uri address, string? type, Dictionary<string, string> fields) = Assert.Single(this.server.Posts);
@@ -21,7 +22,12 @@ public sealed class FeedbackSenderTests
         Assert.Equal(FeedbackServer.Address, address);
         Assert.Equal("multipart/form-data", type);
         Assert.Equal(
-            new Dictionary<string, string> { ["email"] = "me@example.com", ["feedback"] = "It works.", ["version"] = "iPhone version 1.0.0-alpha.1" },
+            new Dictionary<string, string>
+            {
+                ["email"] = "me@example.com",
+                ["feedback"] = "It works.\n\nHardware: iPhone 13 mini\nOS: 26.6.2",
+                ["version"] = "mobile version 1.1.0-alpha.1",
+            },
             fields);
     }
 
@@ -69,17 +75,21 @@ public sealed class FeedbackSenderTests
     }
 
     // The server makes the mail's subject "Feedback from CRT <version>" (CRT.Server's
-    // EmailTemplates.Feedback), which the owner wants as "Feedback from CRT iPhone version 0.1.0" -
-    // and it keeps 40 characters of the version.
+    // EmailTemplates.Feedback), which the owner wants as "Feedback from CRT mobile version
+    // 1.1.0-alpha.1" (2026-12-17) - and it keeps 40 characters of the version.
     [Fact]
-    public void The_version_makes_the_subject_say_it_came_from_the_iPhone_app()
+    public void The_version_makes_the_subject_say_it_came_from_the_mobile_app()
     {
-        string line = FeedbackSender.VersionLine("iPhone", "1.0.0-alpha.1");
+        string line = FeedbackSender.VersionLine("1.1.0-alpha.1");
 
-        Assert.Equal("Feedback from CRT iPhone version 1.0.0-alpha.1", "Feedback from CRT " + line);
-        Assert.True(line.Length <= 40);
+        Assert.Equal("Feedback from CRT mobile version 1.1.0-alpha.1", "Feedback from CRT " + line);
+        Assert.True(FeedbackSender.VersionLine("10.10.10-alpha.10").Length <= 40);
+    }
 
-        // These tests run on a desktop: the preview's line.
-        Assert.Equal("phone preview version 1.0", FeedbackSender.VersionLine("1.0"));
+    // Under the text, as the owner asked (2026-12-17).
+    [Fact]
+    public void The_device_lines_name_the_hardware_and_its_OS_one_under_the_other()
+    {
+        Assert.Equal("Hardware: iPhone 13 mini\nOS: 26.6.2", FeedbackSender.DeviceLines("iPhone 13 mini", "26.6.2"));
     }
 }

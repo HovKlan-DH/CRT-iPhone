@@ -114,7 +114,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         bool yes = await this.navigator.ConfirmAsync(
             "Delete downloaded data?",
-            $"This deletes {this.SavedData} from the phone. What you open next downloads again.",
+            $"This deletes {this.SavedData} from this device. What you open next downloads again.",
             "Delete");
 
         if (!yes)

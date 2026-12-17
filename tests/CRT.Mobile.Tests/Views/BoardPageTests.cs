@@ -361,6 +361,76 @@ public sealed class BoardPageTests : IDisposable
         });
     }
 
+    // On an iPad's wide screen a board's schematics are side by side, as many as fit at 320 points
+    // or more each (version 1.1.0): each tile its share of the row, a row as high as its tiles, the
+    // last row's tiles as wide as the others. Turned to a phone's width, one a row again - and a
+    // tap on a tile still opens it, the one in the middle of a row too.
+    [Theory]
+    [InlineData(1376, 4)]
+    [InlineData(1032, 3)]
+    [InlineData(744, 2)]
+    public void On_a_wide_screen_the_schematics_are_side_by_side_as_many_as_fit(double width, int columns)
+    {
+        this.server.Put(DataTree.BoardFilePath(Fixtures.BoardId), BoardPageTests.BoardWithSchematics(6));
+
+        UiTest.Run(() =>
+        {
+            (BoardViewModel board, BoardPage page, Window window) = this.Open();
+
+            try
+            {
+                UiTest.WaitFor(() => board.Schematics.Count == 6 && board.Schematics.All(schematic => !schematic.IsLoading));
+                (window.Width, window.Height) = (width, 1000);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+
+                List<Tile> tiles = BoardPageTests.Tiles(page);
+                Assert.Equal(6, tiles.Count);
+                double tileWidth = width / columns;
+                string places = string.Join(", ", tiles.Select(tile => $"{tile.Name} at {tile.Place}"));
+
+                for (int i = 0; i < tiles.Count; i++)
+                {
+                    Rect place = tiles[i].Place;
+                    Rect rowStart = tiles[i - (i % columns)].Place;
+                    Assert.True(Math.Abs((i % columns) * tileWidth - place.Left) < 0.001, $"Tile {i} is not at its column's left: {places}.");
+                    Assert.True(Math.Abs(tileWidth - place.Width) < 0.001, $"Tile {i} is not its share of the row: {places}.");
+                    Assert.True(Math.Abs(rowStart.Top - place.Top) < 0.001, $"Tile {i} is not level with its row: {places}.");
+                    Assert.True(Math.Abs(rowStart.Height - place.Height) < 0.001, $"Tile {i} is not as high as its row: {places}.");
+
+                    // Its frame too: from the tile's top to its bottom, less the tile's 6 points.
+                    var frame = (Border)tiles[i].Button.Content!;
+                    Assert.Equal(place.Height - 12, frame.Bounds.Height, precision: 3);
+
+                    if (i >= columns)
+                        Assert.True(Math.Abs(tiles[i - columns].Place.Bottom - place.Top) < 0.001, $"Tile {i} is not under the tile above it: {places}.");
+                }
+
+                // The second tile, in the middle of the first row, tapped on its picture.
+                var touch = new Touch(window);
+                Point at = tiles[1].Button.TranslatePoint(new Point(tileWidth / 2, 150), window)!.Value;
+                touch.Release(window, touch.Press(window, at), at);
+                Assert.Equal([tiles[1].Name], this.navigator.Pages.Select(opened => opened.Title));
+
+                // A phone's width: one a row, the whole width.
+                (window.Width, window.Height) = (400, 800);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                tiles = BoardPageTests.Tiles(page);
+                Assert.All(tiles, tile => Assert.Equal(new Rect(0, tile.Place.Top, 400, tile.Place.Height), tile.Place));
+                Assert.Equal(tiles.Count, tiles.Select(tile => tile.Place.Top).Distinct().Count());
+            }
+            finally
+            {
+                window.Close();
+                board.Dispose();
+
+                foreach (PageViewModel opened in this.navigator.Pages)
+                    opened.Dispose();
+            }
+        });
+    }
+
     // The board's page as the app opens one - pushed in a phone-sized window, then loaded.
     private (BoardViewModel Board, BoardPage Page, Window Window) Open(DataClient? data = null)
     {

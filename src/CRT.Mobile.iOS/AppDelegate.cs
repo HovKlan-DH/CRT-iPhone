@@ -20,9 +20,12 @@ public partial class AppDelegate : AvaloniaAppDelegate<App>
     {
         PlatformOpener.Current = new IosOpener();
         WindowControls.Width = IosWindowControls.Width;
+        StatusBar.KeepBelow = IosStatusBar.KeepBelow;
         IosNetwork.Start();
         PlatformHttp.Handler = IosHttp.Create;
         AutoLock.Pause = IosAutoLock.Pause;
+        IosDevice.Tell();
+        LaunchScreen.Follow = IosLaunchScreen.Follow;
         builder = base.CustomizeAppBuilder(builder).WithInterFont();
 #if DEBUG
         builder = builder.AfterSetup(_ => AppDelegate.TurnToLandscapeIfAsked());

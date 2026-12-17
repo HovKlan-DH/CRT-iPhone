@@ -11,8 +11,8 @@
         <views:StatusPanel DockPanel.Dock="Top" />
 
         <ScrollViewer>
-            <StackPanel Margin="0,0,0,24">
-                <TextBlock Classes="heading" Text="Boards" Margin="20,16,16,8" />
+            <StackPanel Classes="column" Margin="16,0,16,24">
+                <TextBlock Classes="heading" Text="Boards" Margin="4,16,0,8" />
                 <Border Classes="listCard">
                     <ItemsControl ItemsSource="{Binding Boards}">
                         <ItemsControl.ItemTemplate>

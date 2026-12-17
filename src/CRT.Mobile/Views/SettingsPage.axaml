@@ -25,7 +25,7 @@
     </ContentPage.Styles>
 
     <ScrollViewer>
-        <StackPanel Margin="16,0,16,24">
+        <StackPanel Classes="column" Margin="16,0,16,24">
             <!-- One row a theme, the chosen one ticked, as an iPhone's own settings choose one of a
                  few (owner request, 2026-12-11: not three buttons side by side), with no text under
                  them (owner request, 2026-12-15). -->

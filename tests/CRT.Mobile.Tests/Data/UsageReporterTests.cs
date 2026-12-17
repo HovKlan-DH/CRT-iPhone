@@ -152,8 +152,22 @@ public sealed class UsageReporterTests : IDisposable
         Assert.Equal("CRT phone preview 1.0.0-alpha.1", machine.Version);
         Assert.Matches("^[A-Za-z0-9 ,.#()*\\[\\]!:/-]{1,100}$", machine.Version);
         Assert.Matches("^[A-Za-z0-9 ,.#()*\\[\\]!:/-]{1,100}$", "CRT iPhone 1.0.0-alpha.1");
+        Assert.Matches("^[A-Za-z0-9 ,.#()*\\[\\]!:/-]{1,100}$", "CRT iPad 1.1.0");
         Assert.Equal(OperatingSystem.IsMacOS() ? "macOS" : OperatingSystem.IsWindows() ? "Windows" : "Linux", machine.OsHighlevel);
         Assert.False(string.IsNullOrWhiteSpace(machine.OsVersion));
+    }
+
+    // From version 1.1.0 the app runs on the iPad too, which the statistics tell from an iPhone by
+    // the model code iOS gives - or iOS's own word for it, where uname gave none (IosDevice).
+    [Theory]
+    [InlineData("iPad14,9", "iPad")]
+    [InlineData("iPad", "iPad")]
+    [InlineData("iPhone14,4", "iPhone")]
+    [InlineData("iPhone", "iPhone")]
+    [InlineData(null, "iPhone")]
+    public void An_ipad_is_counted_as_an_ipad_and_every_other_apple_device_as_an_iphone(string? modelCode, string kind)
+    {
+        Assert.Equal(kind, UsageMachine.AppleKind(modelCode));
     }
 
     // Ten seconds on screen counts a view; a minute later it goes as the desktop's report.

@@ -182,7 +182,7 @@ public sealed class LicencePageTests
     {
         UiTest.Run(() =>
         {
-            var licence = new LicenceViewModel(Licences.All.Single(l => l.Name == "Classic Repair Toolbox for iPhone"));
+            var licence = new LicenceViewModel(Licences.All.Single(l => l.Name == "Classic Repair Toolbox for iPhone and iPad"));
             var page = new LicencePage { DataContext = licence };
             Window window = UiTest.ShowInPages(page);
             ThemeVariant variant = theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light;

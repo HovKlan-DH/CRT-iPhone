@@ -94,8 +94,8 @@ public sealed class AboutPageTests
                     .GetVisualDescendants().OfType<TextBlock>().Where(text => text.Inlines?.Count > 0).ToList();
 
                 TextBlock heading = texts.First();
-                Assert.Equal("Version 1.0.0, 2026-December-12", string.Concat(heading.Inlines!.OfType<Run>().Select(run => run.Text)));
-                Assert.Equal(FontWeight.Bold, heading.Inlines!.OfType<Run>().Single(run => run.Text == "1.0.0").FontWeight);
+                Assert.Equal("Version 1.1.0-alpha.1, 2026-December-16", string.Concat(heading.Inlines!.OfType<Run>().Select(run => run.Text)));
+                Assert.Equal(FontWeight.Bold, heading.Inlines!.OfType<Run>().Single(run => run.Text == "1.1.0-alpha.1").FontWeight);
                 Assert.Contains(texts, text => text.Inlines!.OfType<Run>().Any(run => run.Text == "First public version"));
             }
             finally
@@ -297,7 +297,7 @@ public sealed class AboutPageTests
                 touch.Tap(own);
 
                 LicenceViewModel opened = Assert.IsType<LicenceViewModel>(Assert.Single(navigator.Pages));
-                Assert.Equal("Classic Repair Toolbox for iPhone", opened.Title);
+                Assert.Equal("Classic Repair Toolbox for iPhone and iPad", opened.Title);
             }
             finally
             {

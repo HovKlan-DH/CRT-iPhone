@@ -1,6 +1,6 @@
-using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 using CRT.Mobile.Logic;
+using CRT.Mobile.Tests.Shared;
 
 namespace CRT.Mobile.Tests.Logic;
 
@@ -36,7 +36,7 @@ public sealed class LicencesTests
         Assert.All(Licences.All, licence => Assert.True(licence.Text.Length > 500, $"{licence.Name} has no text in the app."));
 
         string own = Licences.All[0].Text;
-        Assert.Equal(File.ReadAllText(Path.Combine(LicencesTests.Root(), "LICENSE")), own);
+        Assert.Equal(File.ReadAllText(Repository.PathOf("LICENSE")), own);
         Assert.Contains("GNU GENERAL PUBLIC LICENSE", own);
         Assert.Contains("Version 3, 29 June 2007", own);
         Assert.Contains("ADDITIONAL PERMISSION UNDER GNU GPL VERSION 3 SECTION 7", own);
@@ -47,7 +47,7 @@ public sealed class LicencesTests
     [Fact]
     public void Every_package_the_app_ships_with_has_its_licence_shown()
     {
-        XDocument props = XDocument.Load(Path.Combine(LicencesTests.Root(), "Directory.Packages.props"));
+        XDocument props = XDocument.Load(Repository.PathOf("Directory.Packages.props"));
         List<string> packages = props.Descendants("PackageVersion").Select(p => (string)p.Attribute("Include")!).ToList();
 
         Assert.NotEmpty(packages);
@@ -127,17 +127,5 @@ public sealed class LicencesTests
                 "* A list item after it.",
             ],
             Licences.Paragraphs(text));
-    }
-
-    // The repository's top folder, found from this file's place in it.
-    private static string Root([CallerFilePath] string here = "")
-    {
-        for (string? folder = Path.GetDirectoryName(here); folder is not null; folder = Path.GetDirectoryName(folder))
-        {
-            if (File.Exists(Path.Combine(folder, "CRT-Mobile.slnx")))
-                return folder;
-        }
-
-        throw new InvalidOperationException($"No CRT-Mobile.slnx above {here}.");
     }
 }

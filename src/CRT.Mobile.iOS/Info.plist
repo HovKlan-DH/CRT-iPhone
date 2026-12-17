@@ -2,10 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The name under the icon on the home screen; the App Store name is set in App Store Connect. -->
-	<key>CFBundleDisplayName</key>
-	<string>CRT</string>
-	<!-- The bundle id, the version and the build number are in the project file - see CRT.Mobile.iOS.csproj. -->
+	<!-- The home-screen name, the bundle id, the version and the build number are in the project
+	     file - see CRT.Mobile.iOS.csproj. -->
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<!-- The same as SupportedOSPlatformVersion in CRT.Mobile.iOS.csproj, which says why 17. -->
@@ -19,10 +17,12 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
-	<!-- iPhone only for now: iPad support means iPad screenshots and an iPad layout before the review. -->
+	<!-- The iPhone and the iPad (version 1.1.0, 2026-12-16; CRT.Mobile's Logic/WideScreen has the
+	     iPad's layout). Once a version in the App Store supports the iPad, no later one may drop it. -->
 	<key>UIDeviceFamily</key>
 	<array>
 		<integer>1</integer>
+		<integer>2</integer>
 	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
@@ -34,6 +34,15 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<!-- An iPad every way up, upside down too, as Apple asks of an app that shares the iPad's screen
+	     with others' windows (no UIRequiresFullScreen). -->
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>

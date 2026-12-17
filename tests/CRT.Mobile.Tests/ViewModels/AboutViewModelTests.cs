@@ -13,7 +13,7 @@ public sealed class AboutViewModelTests
     {
         var page = new AboutViewModel(new RecordingNavigator());
 
-        Assert.Equal("Version 1.0.0", page.Version);
+        Assert.Equal("Version 1.1.0-alpha.1", page.Version);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class AboutViewModelTests
 
         page.Licences[0].OpenCommand.Execute(null);
         LicenceViewModel own = Assert.IsType<LicenceViewModel>(Assert.Single(navigator.Pages));
-        Assert.Equal("Classic Repair Toolbox for iPhone", own.Title);
+        Assert.Equal("Classic Repair Toolbox for iPhone and iPad", own.Title);
         Assert.Equal("GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007", own.Paragraphs[0]);
 
         page.SourceCode.OpenCommand.Execute(null);
@@ -85,7 +85,7 @@ public sealed class AboutViewModelTests
     {
         var page = new AboutViewModel(new RecordingNavigator());
 
-        Assert.Equal("1.0.0", page.Changelog[0].Version);
+        Assert.Equal("1.1.0-alpha.1", page.Changelog[0].Version);
         Assert.Contains(page.Changelog, line => line.Kind == ChangelogLineKind.Item);
     }
 

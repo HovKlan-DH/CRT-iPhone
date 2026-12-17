@@ -575,6 +575,76 @@ public sealed class SchematicPageTests : IDisposable
         });
     }
 
+    // On an iPad turned sideways the schematic has the whole screen too, as on the phone (owner
+    // request, 2026-12-16: "I still want to see only the schematic image, and not the component
+    // info. In this mode it is more focused on the schematic image") - no bar, no hint, no panel,
+    // the picture edge to edge and the left edge left to the swipe back, however high the window.
+    // A tap on the picture still chooses; turned upright, its panel is there at its remembered size.
+    [Fact]
+    public void On_an_iPad_turned_sideways_the_schematic_has_the_whole_screen_too()
+    {
+        UiTest.Run(() =>
+        {
+            (SchematicViewModel model, SchematicPage page, Window window) = this.Open(new PhoneSettings());
+
+            try
+            {
+                ZoomImage picture = SchematicPageTests.PictureOfItsSize(page);
+                Grid layout = page.FindControl<Grid>("Layout")!;
+                Panel footer = page.FindControl<Panel>("Footer")!;
+                Border sheet = page.FindControl<Border>("Sheet")!;
+                double sheetUpright = model.SheetShare;
+                var touch = new Touch(window);
+
+                void Resize(double width, double height)
+                {
+                    (window.Width, window.Height) = (width, height);
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+                }
+
+                void WholeScreen(string iPad)
+                {
+                    Assert.False(NavigationPage.GetHasNavigationBar(page), $"{iPad}: the bar is shown.");
+                    Assert.False(footer.IsVisible, $"{iPad}: the hint or the panel is shown.");
+                    Assert.False(page.AutomaticallyApplySafeAreaPadding, $"{iPad}: the picture is kept off the screen's edges.");
+                    Assert.True(picture.FillsWidth, $"{iPad}: the picture does not fill the width.");
+                    Assert.True(picture.LeavesEdgeToSwipeBack, $"{iPad}: the left edge is not left to the swipe back.");
+                    Assert.Equal(new Size(window.Width, window.Height), picture.Bounds.Size);
+                }
+
+                // A 13" iPad sideways, nothing chosen yet: the picture alone.
+                Resize(1376, 1032);
+                WholeScreen("13-inch");
+
+                // U7 tapped on the picture: chosen, and still only the picture.
+                Point u7 = picture.OnScreen(new Point(250, 240));
+                Assert.True(new Rect(picture.Bounds.Size).Contains(u7), $"U7 is at {u7}, off the picture.");
+                touch.Release(picture, touch.Press(picture, u7), u7);
+                window.UpdateLayout();
+                Assert.Equal("U7", model.Selected?.Label);
+                WholeScreen("13-inch, U7 chosen");
+
+                // Upright: the bar, and U7's panel under the picture at its remembered size.
+                Resize(1032, 1376);
+                Assert.True(NavigationPage.GetHasNavigationBar(page));
+                Assert.True(sheet.IsEffectivelyVisible);
+                Assert.Equal(sheetUpright * layout.Bounds.Height, sheet.Bounds.Height, tolerance: 1);
+                Assert.False(picture.FillsWidth);
+
+                // An iPad mini sideways: the picture alone again, U7 still chosen.
+                Resize(1133, 744);
+                WholeScreen("mini");
+                Assert.Equal("U7", model.Selected?.Label);
+            }
+            finally
+            {
+                window.Close();
+                model.Dispose();
+            }
+        });
+    }
+
     // The board layout, its picture not asked for - a test gives it one (PictureOfItsSize).
     private (SchematicViewModel Model, SchematicPage Page, Window Window) Open(PhoneSettings settings)
     {

@@ -65,7 +65,7 @@ public sealed class FeedbackViewModelTests : IDisposable
         Assert.True(page.IsSent);
         Assert.Null(page.SendProblem);
         Assert.False(page.SendCommand.CanExecute(null));
-        Assert.Equal("The C64 board list is great.", Assert.Single(this.server.Posts).Fields["feedback"]);
+        Assert.Equal("The C64 board list is great.\n\n" + FeedbackServer.Device, Assert.Single(this.server.Posts).Fields["feedback"]);
     }
 
     // *** THE FEEDBACK COULD NOT BE LEFT WHILE SENDING (2026-12-11). *** On a stalled line it was
@@ -142,7 +142,7 @@ public sealed class FeedbackViewModelTests : IDisposable
             Assert.True(again.IsSent);
         }
 
-        Assert.Equal("The U7 pinout is half written, now whole.", Assert.Single(this.server.Posts).Fields["feedback"]);
+        Assert.Equal("The U7 pinout is half written, now whole.\n\n" + FeedbackServer.Device, Assert.Single(this.server.Posts).Fields["feedback"]);
 
         using var afterSending = new FeedbackViewModel(this.server.Sender(), settings);
         Assert.Equal("draft@example.com", afterSending.Email);

@@ -9,12 +9,14 @@ namespace CRT.Mobile.Data;
 // When the desktop's contract changes, this changes with it.
 //
 // Only the text, the address typed (optional - the mail's Reply-To) and the version: no
-// attachments, no logs. The version says it came from the phone - the server makes the mail's
-// subject "Feedback from CRT <version>", so "Feedback from CRT iPhone version 1.0.0-alpha.1"
-// (owner request, 2026-12-11: "The subject for the email sent from feedback should be
-// "Feedback from CRT iPhone version 0.1.0"").
+// attachments, no logs. The version says it came from the phone app - the server makes the
+// mail's subject "Feedback from CRT <version>", so "Feedback from CRT mobile version
+// 1.1.0-alpha.1" (owner request, 2026-12-17: "mobile" rather than "iPhone", as it comes from
+// iPads too). Under the text, after a blank line, the device it came from - "Hardware: iPhone 13
+// mini" and "OS: 26.6.2" (the same request; ThisDevice): the server lays the mail out itself
+// and has no field for them, so they go in the text, where the mail shows them under the words.
 // ###########################################################################################
-public sealed class FeedbackSender(HttpClient http, Uri address, string version)
+public sealed class FeedbackSender(HttpClient http, Uri address, string version, string device)
 {
     // CRT.App's AppConfig.CrtServerBaseUrl + "/" + FeedbackContract.PathUnderApi.
     public static readonly Uri LiveAddress = new("https://classic-repair-toolbox.dk/api/feedback");
@@ -31,11 +33,11 @@ public sealed class FeedbackSender(HttpClient http, Uri address, string version)
     // to send." - plain text, shown as text.
     private const int MaximumAnswerShown = 200;
 
-    // "iPhone version 1.0.0-alpha.1" - the server keeps 40 characters of it.
-    public static string VersionLine(string appVersion) =>
-        FeedbackSender.VersionLine(OperatingSystem.IsIOS() ? "iPhone" : OperatingSystem.IsAndroid() ? "Android" : "phone preview", appVersion);
+    // "mobile version 1.1.0-alpha.1" - the server keeps 40 characters of it.
+    public static string VersionLine(string appVersion) => $"mobile version {appVersion}";
 
-    internal static string VersionLine(string phone, string appVersion) => $"{phone} version {appVersion}";
+    // "Hardware: iPhone 13 mini" and "OS: 26.6.2", one under the other.
+    public static string DeviceLines(string hardware, string os) => $"Hardware: {hardware}\nOS: {os}";
 
     // Null when it was sent; otherwise why not, as the person sending it meets it.
     public async Task<string?> SendAsync(string email, string text, CancellationToken cancel)
@@ -43,7 +45,7 @@ public sealed class FeedbackSender(HttpClient http, Uri address, string version)
         using var form = new MultipartFormDataContent
         {
             { new StringContent(email.Trim()), FeedbackSender.EmailField },
-            { new StringContent(text.Trim()), FeedbackSender.FeedbackField },
+            { new StringContent($"{text.Trim()}\n\n{device}"), FeedbackSender.FeedbackField },
             { new StringContent(version), FeedbackSender.VersionField },
         };
 

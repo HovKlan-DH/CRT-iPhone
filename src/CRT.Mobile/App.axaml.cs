@@ -33,7 +33,7 @@ public partial class App : Application
             UpdatesWait = () => settings.UpdatesOnWifiOnly && MobileData.InUse(),
         };
         string version = AboutViewModel.VersionOf(typeof(App).Assembly);
-        var feedback = new FeedbackSender(http, FeedbackSender.LiveAddress, FeedbackSender.VersionLine(version));
+        var feedback = new FeedbackSender(http, FeedbackSender.LiveAddress, FeedbackSender.VersionLine(version), FeedbackSender.DeviceLines(ThisDevice.Hardware, ThisDevice.Os));
         var usage = new UsageReporter(http, App.UsageServer(), Path.Combine(App.AppFolder(), "board-views.json"), settings, UsageMachine.Of(version));
         var main = new MainView(data, settings, feedback, usage);
         usage.Start();
@@ -50,6 +50,14 @@ public partial class App : Application
             {
                 if (e.Kind == ActivationKind.Background)
                     _ = main.ReturnedToScreenAsync();
+            };
+
+            // Into the background: iOS may have drawn the start screen's pictures anew since the
+            // start (LaunchScreen).
+            lifetime.Deactivated += (_, e) =>
+            {
+                if (e.Kind == ActivationKind.Background)
+                    LaunchScreen.Follow(settings.Theme);
             };
         }
 
