@@ -94,8 +94,9 @@ public sealed class AboutPageTests
                     .GetVisualDescendants().OfType<TextBlock>().Where(text => text.Inlines?.Count > 0).ToList();
 
                 TextBlock heading = texts.First();
-                Assert.Equal("Version 1.1.0-alpha.1, 2026-December-16", string.Concat(heading.Inlines!.OfType<Run>().Select(run => run.Text)));
-                Assert.Equal(FontWeight.Bold, heading.Inlines!.OfType<Run>().Single(run => run.Text == "1.1.0-alpha.1").FontWeight);
+                // the date is the newest version's release day, moved to the day of the last change (.claude/hooks/changelog-date.js)
+                Assert.Matches(@"^Version 1\.1\.0, \d{4}-[A-Z][a-z]+-\d{1,2}$", string.Concat(heading.Inlines!.OfType<Run>().Select(run => run.Text)));
+                Assert.Equal(FontWeight.Bold, heading.Inlines!.OfType<Run>().Single(run => run.Text == "1.1.0").FontWeight);
                 Assert.Contains(texts, text => text.Inlines!.OfType<Run>().Any(run => run.Text == "First public version"));
             }
             finally

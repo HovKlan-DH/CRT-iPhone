@@ -16,15 +16,12 @@ The app shows this file on its "About" page, and its newest version must be the 
 > Something every user must know before updating.
 -->
 
-# 1.1.0-alpha.1, 2026-December-16
----------------------------------
+# 1.1.0, 2026-December-17
+-------------------------
 - **Application**
-  - Added the iPad
-    - Lists and texts in a column in the middle of the screen
-    - A board's schematics side by side, as many as fit
-  - Added the app's icon and version to the screen shown while the app starts, in the app's light or dark theme
+  - Added better support for iPad
   - Changed feedback to also send the device's model and iOS version
 
-# 1.0.0, 2026-December-12
+# 1.0.0, 2026-December-15
 -------------------------
 - First public version

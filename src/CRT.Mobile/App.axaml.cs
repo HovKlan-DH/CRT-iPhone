@@ -33,7 +33,7 @@ public partial class App : Application
             UpdatesWait = () => settings.UpdatesOnWifiOnly && MobileData.InUse(),
         };
         string version = AboutViewModel.VersionOf(typeof(App).Assembly);
-        var feedback = new FeedbackSender(http, FeedbackSender.LiveAddress, FeedbackSender.VersionLine(version), FeedbackSender.DeviceLines(ThisDevice.Hardware, ThisDevice.Os));
+        var feedback = new FeedbackSender(http, FeedbackSender.LiveAddress, FeedbackSender.VersionLine(version), ThisDevice.Hardware, ThisDevice.Os);
         var usage = new UsageReporter(http, App.UsageServer(), Path.Combine(App.AppFolder(), "board-views.json"), settings, UsageMachine.Of(version));
         var main = new MainView(data, settings, feedback, usage);
         usage.Start();

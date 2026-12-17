@@ -34,10 +34,12 @@
     The version people see is Directory.Build.props' Version, which the About page shows whole -
     here only its numbers ("1.0.0" of "1.0.0-alpha.1"), as the App Store refuses any other
     CFBundleShortVersionString. The build number must go up with every upload to App Store
-    Connect, even of the same version. Both here, not in Info.plist, where they would win over these.
+    Connect, even of the same version - and it is App Store Connect's alone: the app never shows
+    it, only MAJOR.MINOR.PATCH (owner decision, 2026-12-17). Both here, not in Info.plist, where
+    they would win over these. 1 was 1.0.0's upload; 2 is for 1.1.0's first.
     -->
     <ApplicationDisplayVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(Version)', '-.*', ''))</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationVersion>2</ApplicationVersion>
 
     <!--
     The home-screen icon: AppIcon.icon, an Icon Composer icon - the desktop CRT's

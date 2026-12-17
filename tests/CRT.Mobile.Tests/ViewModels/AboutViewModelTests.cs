@@ -13,7 +13,21 @@ public sealed class AboutViewModelTests
     {
         var page = new AboutViewModel(new RecordingNavigator());
 
-        Assert.Equal("Version 1.1.0-alpha.1", page.Version);
+        Assert.Equal("Version 1.1.0", page.Version);
+    }
+
+    // The app shows MAJOR.MINOR.PATCH only - never the build number App Store Connect gets (owner
+    // decision, 2026-12-17) - also from an assembly without an informational version, whose own
+    // version has four numbers.
+    [Fact]
+    public void The_version_shown_is_three_numbers_never_a_build_number()
+    {
+        Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$", AboutViewModel.VersionOf(typeof(AboutViewModel).Assembly));
+
+        var plain = System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(
+            new System.Reflection.AssemblyName("Plain") { Version = new Version(1, 2, 3, 4) },
+            System.Reflection.Emit.AssemblyBuilderAccess.Run);
+        Assert.Equal("1.2.3", AboutViewModel.VersionOf(plain));
     }
 
     [Fact]
@@ -85,7 +99,7 @@ public sealed class AboutViewModelTests
     {
         var page = new AboutViewModel(new RecordingNavigator());
 
-        Assert.Equal("1.1.0-alpha.1", page.Changelog[0].Version);
+        Assert.Equal("1.1.0", page.Changelog[0].Version);
         Assert.Contains(page.Changelog, line => line.Kind == ChangelogLineKind.Item);
     }
 

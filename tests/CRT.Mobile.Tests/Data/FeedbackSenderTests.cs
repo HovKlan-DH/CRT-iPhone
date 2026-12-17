@@ -13,7 +13,7 @@ public sealed class FeedbackSenderTests
     [Fact]
     public async Task Feedback_goes_as_the_desktops_form_and_Success_means_sent()
     {
-        string? problem = await this.server.Sender("mobile version 1.1.0-alpha.1", "Hardware: iPhone 13 mini\nOS: 26.6.2")
+        string? problem = await this.server.Sender("mobile version 1.1.0-alpha.1", "iPhone 13 mini", "26.6.2")
             .SendAsync("  me@example.com ", " It works.\n", TestContext.Current.CancellationToken);
 
         Assert.Null(problem);
@@ -25,8 +25,10 @@ public sealed class FeedbackSenderTests
             new Dictionary<string, string>
             {
                 ["email"] = "me@example.com",
-                ["feedback"] = "It works.\n\nHardware: iPhone 13 mini\nOS: 26.6.2",
+                ["feedback"] = "It works.",
                 ["version"] = "mobile version 1.1.0-alpha.1",
+                ["hardware"] = "iPhone 13 mini",
+                ["os"] = "26.6.2",
             },
             fields);
     }
@@ -86,10 +88,12 @@ public sealed class FeedbackSenderTests
         Assert.True(FeedbackSender.VersionLine("10.10.10-alpha.10").Length <= 40);
     }
 
-    // Under the text, as the owner asked (2026-12-17).
+    // The device's two fields are the desktop's FeedbackContract.HardwareField and OsField
+    // (server 24.1.0), which the mail shows under "From:" (owner request, 2026-12-17).
     [Fact]
-    public void The_device_lines_name_the_hardware_and_its_OS_one_under_the_other()
+    public void The_devices_fields_are_named_as_the_server_reads_them()
     {
-        Assert.Equal("Hardware: iPhone 13 mini\nOS: 26.6.2", FeedbackSender.DeviceLines("iPhone 13 mini", "26.6.2"));
+        Assert.Equal("hardware", FeedbackSender.HardwareField);
+        Assert.Equal("os", FeedbackSender.OsField);
     }
 }

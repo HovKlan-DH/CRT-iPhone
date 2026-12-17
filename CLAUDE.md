@@ -23,7 +23,7 @@ now and Android later. It is the project owner's first App Store app.
   Auto-Lock for it (UIKit's idle timer, set as `Views/AutoLock.Pause` in `AppDelegate`). The home-screen name, the bundle id and the build number are in its `.csproj` - the name "CRT",
   and **"CRT Dev" for the developer's own build** (`ApplicationTitle`, from the `.dev` id; owner request, 2026-12-17:
   the phone holds the App Store's, TestFlight's and the developer's app side by side) - and the
-  version (`1.1.0-alpha.1`) in `Directory.Build.props`, which About, the launch screen and the feedback mail's subject
+  version (`1.1.0`) in `Directory.Build.props`, which About, the launch screen and the feedback mail's subject
   show whole and the App Store gets only the numbers of (`1.1.0`, its `ApplicationDisplayVersion` - the App Store
   refuses a label; a version with a label goes no further than TestFlight). **The launch screen**
   (`Resources/LaunchScreen.xib`, owner request, 2026-12-17) shows the app's icon inside the app (the shared
@@ -49,7 +49,12 @@ now and Android later. It is the project owner's first App Store app.
   then six `FF`, whose bytes 8-15 are the corner's R, G, B, A as 16-bit numbers (the simulator's are LZFSE-packed,
   an `LZFS` chunk, whose unpacked data starts with that block). **The version must be `CHANGELOG.md`'s newest** (`ChangelogTests`): the repository's changelog, written by
   hand in the desktop CRT's form (the comment at its top shows it), embedded in the app and shown on About
-  (`Logic/Changelog.cs` reads it, `Views/ChangelogLineTemplate.cs` draws it). The home-screen icon is **`AppIcon.icon`, an
+  (`Logic/Changelog.cs` reads it, `Views/ChangelogLineTemplate.cs` draws it). **The newest version's date is its release
+  day, so it is set to today as the last edit of every change to the app** (owner request, 2026-12-17) - a version
+  already on the App Store keeps its date, and a change then starts a new version, asked first; the app never shows
+  the build number, only the version's three numbers. A Stop hook on this Mac, `.claude/hooks/changelog-date.js`
+  (git-ignored, with `.claude/settings.json`), blocks the end of a turn while what is built into the app changed and
+  the date is another day. The home-screen icon is **`AppIcon.icon`, an
   Icon Composer icon** whose one layer is the desktop CRT's `Assets/CRT-icons/CRT-AppStore.png` as it is (owner
   request, 2026-12-14: "the icon you should use specifically for the iPhone home icon is CRT-AppStore.png") - the
   monitor on its own dark blue, opaque, so iOS 26's clear and tinted styles turn the whole square grey or tinted,

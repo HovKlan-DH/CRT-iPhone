@@ -20,11 +20,8 @@ internal sealed class FeedbackServer : HttpMessageHandler
     // While set, every answer waits for it.
     public TaskCompletionSource? Gate { get; set; }
 
-    // The device lines every sender here puts under the text.
-    public const string Device = "Hardware: test phone\nOS: 1.0";
-
-    public FeedbackSender Sender(string version = "test 1.0", string device = FeedbackServer.Device) =>
-        new(new HttpClient(this), FeedbackServer.Address, version, device);
+    public FeedbackSender Sender(string version = "test 1.0", string hardware = "test phone", string os = "1.0") =>
+        new(new HttpClient(this), FeedbackServer.Address, version, hardware, os);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

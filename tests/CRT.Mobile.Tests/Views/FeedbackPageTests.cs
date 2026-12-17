@@ -79,7 +79,9 @@ public sealed class FeedbackPageTests : IDisposable
 
                 var post = Assert.Single(this.feedback.Posts);
                 Assert.Equal("me@example.com", post.Fields["email"]);
-                Assert.Equal("The board list is great.\n\n" + FeedbackServer.Device, post.Fields["feedback"]);
+                Assert.Equal("The board list is great.", post.Fields["feedback"]);
+                Assert.Equal("test phone", post.Fields["hardware"]);
+                Assert.Equal("1.0", post.Fields["os"]);
                 Assert.False(text.IsEffectivelyVisible);
                 Assert.False(send.IsEffectivelyVisible);
 

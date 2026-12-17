@@ -65,11 +65,14 @@ public sealed partial class AboutViewModel(INavigator navigator) : PageViewModel
     private Task OpenChangelogLink(ChangelogLine line) =>
         LinkItem.WebAddressOf(line.Url ?? string.Empty) is Uri address ? navigator.OpenLinkAsync(address) : Task.CompletedTask;
 
-    // "1.0.0-alpha.1" - the informational version without the "+<commit>" a build from git adds to it.
+    // "1.1.0" (or "1.1.0-alpha.1") - the informational version without the "+<commit>" a build from
+    // git adds to it; without one, the assembly's version to three numbers. Never the build number
+    // (the iOS project's ApplicationVersion), which is App Store Connect's alone: the app shows
+    // MAJOR.MINOR.PATCH only (owner decision, 2026-12-17).
     internal static string VersionOf(Assembly assembly)
     {
         string? version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-                          ?? assembly.GetName().Version?.ToString();
+                          ?? (assembly.GetName().Version is { } numbers ? $"{numbers.Major}.{numbers.Minor}.{Math.Max(0, numbers.Build)}" : null);
 
         return version?.Split('+')[0] is { Length: > 0 } plain ? plain : "unknown";
     }

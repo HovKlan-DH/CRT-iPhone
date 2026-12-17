@@ -12,19 +12,24 @@ namespace CRT.Mobile.Data;
 // attachments, no logs. The version says it came from the phone app - the server makes the
 // mail's subject "Feedback from CRT <version>", so "Feedback from CRT mobile version
 // 1.1.0-alpha.1" (owner request, 2026-12-17: "mobile" rather than "iPhone", as it comes from
-// iPads too). Under the text, after a blank line, the device it came from - "Hardware: iPhone 13
-// mini" and "OS: 26.6.2" (the same request; ThisDevice): the server lays the mail out itself
-// and has no field for them, so they go in the text, where the mail shows them under the words.
+// iPads too). And the device it came from - "iPhone 13 mini" and "26.6.2" (the same request;
+// ThisDevice) - in two fields of their own, which the mail shows at its top, "Hardware:" and
+// "OS:" under "From:" (owner request, 2026-12-17: not in the sender's words' panel, where they
+// stood when the app put them under the text). The server takes them from 24.1.0 on; one before
+// it reads past them, and its mail then names no device.
 // ###########################################################################################
-public sealed class FeedbackSender(HttpClient http, Uri address, string version, string device)
+public sealed class FeedbackSender(HttpClient http, Uri address, string version, string hardware, string os)
 {
     // CRT.App's AppConfig.CrtServerBaseUrl + "/" + FeedbackContract.PathUnderApi.
     public static readonly Uri LiveAddress = new("https://classic-repair-toolbox.dk/api/feedback");
 
-    // FeedbackContract's field names.
+    // FeedbackContract's field names - the device's two optional, which the desktop's Feedback tab
+    // never sends.
     internal const string EmailField = "email";
     internal const string FeedbackField = "feedback";
     internal const string VersionField = "version";
+    internal const string HardwareField = "hardware";
+    internal const string OsField = "os";
 
     // FeedbackContract.SuccessAnswer: the start of the answer when the mail went.
     private const string SuccessAnswer = "Success";
@@ -36,17 +41,16 @@ public sealed class FeedbackSender(HttpClient http, Uri address, string version,
     // "mobile version 1.1.0-alpha.1" - the server keeps 40 characters of it.
     public static string VersionLine(string appVersion) => $"mobile version {appVersion}";
 
-    // "Hardware: iPhone 13 mini" and "OS: 26.6.2", one under the other.
-    public static string DeviceLines(string hardware, string os) => $"Hardware: {hardware}\nOS: {os}";
-
     // Null when it was sent; otherwise why not, as the person sending it meets it.
     public async Task<string?> SendAsync(string email, string text, CancellationToken cancel)
     {
         using var form = new MultipartFormDataContent
         {
             { new StringContent(email.Trim()), FeedbackSender.EmailField },
-            { new StringContent($"{text.Trim()}\n\n{device}"), FeedbackSender.FeedbackField },
+            { new StringContent(text.Trim()), FeedbackSender.FeedbackField },
             { new StringContent(version), FeedbackSender.VersionField },
+            { new StringContent(hardware), FeedbackSender.HardwareField },
+            { new StringContent(os), FeedbackSender.OsField },
         };
 
         using HttpResponseMessage response = await http.PostAsync(address, form, cancel);
