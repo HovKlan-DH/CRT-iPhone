@@ -146,10 +146,11 @@ public sealed class AboutPageTests
         });
     }
 
-    // What the desktop CRT's changelog is written with - this one's own note on how to write a
-    // version, with code and a link - drawn as the desktop draws it: a list a step further in each
-    // level, with a bullet of its own; code in a monospace font on its ground; a link underlined in
-    // the link colour; an alert's title and bar in its colour - each colour the theme's.
+    // What the desktop CRT's changelog is written with - its "Application" heading and the two
+    // levels under it, which this app's own has no more, code and a link - drawn as the desktop
+    // draws it: a list a step further in each level, with a bullet of its own; code in a monospace
+    // font on its ground; a link underlined in the link colour; an alert's title and bar in its
+    // colour - each colour the theme's.
     [Fact]
     public void A_changelog_is_drawn_as_the_desktop_draws_it_in_either_theme()
     {

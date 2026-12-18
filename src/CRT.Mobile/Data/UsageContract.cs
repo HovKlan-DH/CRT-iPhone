@@ -26,11 +26,13 @@ namespace CRT.Mobile.Data;
 //   a view twice.
 //
 // *** THE SERVER KEEPS NO ADDRESS (the desktop's server 23.2.0, 2026-12-12: "How can we remove the
-// IP address from the 'ping home' feature"). *** For a check-in and for a board view it keeps the
-// country alone, looked up in DB-IP's list on the server itself (ip-api.com before), and the
-// address is forgotten; nor is the day number kept. It keeps a check-in with the time it came, a
-// view with its ViewedUtc, and each report's BatchId, apart from the views, for 60 days. About's
-// Privacy text says so, and changes with any of it.
+// IP address from the 'ping home' feature"; the live server from its patch 12.1.2 - the 12.1.0
+// before it stores a check-in's address, and asks ip-api.com about a check-in's and a board view
+// report's). *** For a check-in and for a board view it keeps the country alone, looked up in
+// DB-IP's list on the server itself (ip-api.com before), and the address is forgotten; nor is the
+// day number kept. It keeps a check-in with the time it came, a view with its ViewedUtc, and each
+// report's BatchId, apart from the views, for 60 days. About's Privacy text says so, and changes
+// with any of it.
 // ###########################################################################################
 public static class UsageContract
 {

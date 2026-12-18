@@ -15,8 +15,8 @@ namespace CRT.Mobile.Data;
 // iPads too). And the device it came from - "iPhone 13 mini" and "26.6.2" (the same request;
 // ThisDevice) - in two fields of their own, which the mail shows at its top, "Hardware:" and
 // "OS:" under "From:" (owner request, 2026-12-17: not in the sender's words' panel, where they
-// stood when the app put them under the text). The server takes them from 24.1.0 on; one before
-// it reads past them, and its mail then names no device.
+// stood when the app put them under the text). The server takes them from 24.1.0 on, and the live
+// server's patch 12.1.2 does; any other reads past them, and its mail then names no device.
 // ###########################################################################################
 public sealed class FeedbackSender(HttpClient http, Uri address, string version, string hardware, string os)
 {

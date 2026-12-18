@@ -113,7 +113,7 @@ Every answer "None" or "No", which gives 4+:
 | Usage Data > Product Interaction (the daily check-in, board views) | Analytics | No | No |
 | Location > Coarse Location (the country, looked up from the address) | Analytics | No | No |
 | Contact Info > Email Address (feedback, optional) | App Functionality | Yes | No |
-| User Content > Customer Support (the feedback text, with the device's model and iOS version under it from 1.1.0) | App Functionality | Yes | No |
+| User Content > Customer Support (the feedback text, and from 1.1.0 the device's model and iOS version) | App Functionality | Yes | No |
 
 The web server's access log keeps the internet address, time and path of each request (the app's downloads and its
 feedback included, the statistics left out) for about five weeks, to run the server - the privacy page and About say

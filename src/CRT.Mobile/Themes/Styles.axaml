@@ -80,6 +80,19 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
+    <!-- A row's icon, left of its title: lines in the muted text's colour, so it stays behind the
+         words (owner's choice of three styles, 2026-12-18). -->
+    <Style Selector="Path.rowIcon">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Margin" Value="0,0,14,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Stroke" Value="{DynamicResource Text_Muted_Fg}" />
+        <Setter Property="StrokeThickness" Value="1.8" />
+        <Setter Property="StrokeLineCap" Value="Round" />
+        <Setter Property="StrokeJoin" Value="Round" />
+    </Style>
+
     <!-- Rows in a rounded card, in from the screen's edges (the page's column, .column below): the
          first page's hardware and a hardware's boards (owner's choice, 2026-12-15). No line under
          the last row: the card's edge ends it. -->

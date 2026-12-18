@@ -48,7 +48,8 @@ now and Android later. It is the project owner's first App Store app.
   `sips` nor Metal decodes - but the `astc` chunk's first block (after a 4-byte prefix) is a flat colour, `FC FD`
   then six `FF`, whose bytes 8-15 are the corner's R, G, B, A as 16-bit numbers (the simulator's are LZFSE-packed,
   an `LZFS` chunk, whose unpacked data starts with that block). **The version must be `CHANGELOG.md`'s newest** (`ChangelogTests`): the repository's changelog, written by
-  hand in the desktop CRT's form (the comment at its top shows it), embedded in the app and shown on About
+  hand in the desktop CRT's form without its "Application" heading (owner request, 2026-12-18; the comment at its top
+  shows it), embedded in the app and shown on About
   (`Logic/Changelog.cs` reads it, `Views/ChangelogLineTemplate.cs` draws it). **The newest version's date is its release
   day, so it is set to today as the last edit of every change to the app** (owner request, 2026-12-17) - a version
   already on the App Store keeps its date, and a change then starts a new version, asked first; the app never shows
@@ -115,7 +116,10 @@ now and Android later. It is the project owner's first App Store app.
   2064 x 2752) set to **Full Screen Apps** (its own Settings > Multitasking & Gestures): windowed, iPadOS draws a
   resize handle in the corner and the app's name in the status bar. The same eight `CRT_START`s and settings as the
   iPhone's, into `store/screenshots/ipad/<number>-<name>.png`, then flattened; with the simulator's Settings app
-  closed first, or the status bar shows a link back to it. The **iPhone Duo**'s the same way in its simulator, with
+  closed first, or the status bar shows a link back to it. Its status bar shows the date too, so a set is taken on one
+  day, and a page retaken on a later one gets the status bar of its own old picture: the top 66 pixel rows copied over
+  the new one's (2026-12-18, the first page's; `--time` with an ISO date shows the wrong weekday, "Sun Dec 17" for a
+  Thursday). The **iPhone Duo**'s the same way in its simulator, with
   `xcrun simctl io <udid> screenshot --display=primary` for the outer display (1398 x 2034, the simulator starts
   folded) and `--display=primary-1` for the inner one (once unfolded in DeviceHub - `screenConfig power off` on the
   outer display does not unfold it), into `store/screenshots/duo-outer/` and `duo-inner/`. **Unfolded, the inner
@@ -148,10 +152,13 @@ now and Android later. It is the project owner's first App Store app.
   (`HardwareListViewModel.Counts`), **fixed at the top** - loading, a notice and the pull's spinner show under it;
   then the hardware under a "Computers" heading, in a card, each row ending in ›, and **"More" as a section of its
   own: Settings, "Send feedback" and About**, rows like a computer's without text under them (owner requests,
-  2026-12-15, after a gear in a bar, on the name's line and on its own line were tried: no gear; then About and the
-  feedback moved here from Settings, under a heading for all three). A hardware's boards are listed the same way, under "Boards" - the card is
-  `Border.listCard` in `Themes/Styles.axaml`. The page keeps below the status bar by Avalonia's safe area, and
-  moves the card right of an iPad's window controls itself.
+  2026-12-15, after a gear in a bar, on the name's line and on its own line were tried: no gear button; then About and the
+  feedback moved here from Settings, under a heading for all three), each with an icon before its title (owner's
+  choice of three styles, 2026-12-18: lines in the muted text's colour - a gear, a speech bubble, an info sign, drawn
+  for this app, so no licence: `SettingsIcon`, `FeedbackIcon` and `AboutIcon` in `Themes/Resources.axaml`,
+  `Path.rowIcon`). A hardware's boards are listed the same way, under "Boards" - the card is `Border.listCard` in
+  `Themes/Styles.axaml`. The page keeps below the status bar by Avalonia's safe area, and moves the card right of an
+  iPad's window controls itself.
 - A control in a page's `NavigationPage.TopCommandBar` ("Clear") sits in the navigation bar, outside the
   page, and does not inherit the page's DataContext - the page's code-behind hands it over. The bar is 48 pt with
   4 above and below (`NavigationPageTopBarMargin` in `Themes/Resources.axaml`), and a Button clips its text -
@@ -239,7 +246,8 @@ copy is shown instead.
   sends** (`App.UsageServer`): the desktop preview and every Debug build, the simulator's too, never do, so the
   developer's own tries are not counted. The owner's own Release build on the iPhone (`.dev`) **does send**, on
   purpose: it is how the owner tests and checks the statistics (owner decision, 2026-12-12). Turned off, the views waiting in `board-views.json` are deleted. As the
-  desktop CRT 4.1 (server 23.2.0 and 23.3.0, 2026-12-12) the server **keeps no IP address** - the country alone,
+  desktop CRT 4.1 (server 23.2.0 and 23.3.0, 2026-12-12; the live server only from its patch 12.1.2, made 2026-12-18
+  on the branch `server-12.1.2` of the desktop CRT's repository) the server **keeps no IP address** - the country alone,
   from a list on the server - so the check-in goes **at most once a day** (the server's day, Danish time,
   `UsageContract.DayOf`) with a random **day number** kept in the settings only until answered. Unlike the desktop,
   it is also tried every 15 minutes while the app runs (2 after a try with no answer, and at once when turned back

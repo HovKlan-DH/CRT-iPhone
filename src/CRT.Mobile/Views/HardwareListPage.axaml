@@ -13,7 +13,8 @@
          at the top and staying there (owner request, 2026-12-15): loading, a notice and the pull's
          spinner show under it. Then the list under a heading, in a card, each row ending in ›, and
          "More" as a section of its own - Settings, the feedback and About, rows like a computer's
-         (owner requests, 2026-12-15: no gear). The page keeps below the status bar itself (Avalonia's safe area), and the card right
+         (owner requests, 2026-12-15: no gear button), each with an icon before its title (owner
+         request, 2026-12-18). The page keeps below the status bar itself (Avalonia's safe area), and the card right
          of an iPad's window controls (HardwareListPage.axaml.cs), as the bar's row does on the
          other pages.
          ########################################################################################### -->
@@ -76,21 +77,24 @@
                     <Border Classes="listCard">
                         <StackPanel>
                             <Button x:Name="SettingsRow" Classes="row" Command="{Binding OpenSettingsCommand}">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Classes="rowTitle" Text="Settings" />
-                                    <TextBlock Grid.Column="1" Text="›" FontSize="18" Opacity="0.5" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Path Classes="rowIcon" Data="{StaticResource SettingsIcon}" />
+                                    <TextBlock Grid.Column="1" Classes="rowTitle" Text="Settings" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="›" FontSize="18" Opacity="0.5" Margin="12,0,0,0" VerticalAlignment="Center" />
                                 </Grid>
                             </Button>
                             <Button x:Name="FeedbackRow" Classes="row" Command="{Binding OpenFeedbackCommand}">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Classes="rowTitle" Text="Send feedback" />
-                                    <TextBlock Grid.Column="1" Text="›" FontSize="18" Opacity="0.5" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Path Classes="rowIcon" Data="{StaticResource FeedbackIcon}" />
+                                    <TextBlock Grid.Column="1" Classes="rowTitle" Text="Send feedback" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="›" FontSize="18" Opacity="0.5" Margin="12,0,0,0" VerticalAlignment="Center" />
                                 </Grid>
                             </Button>
                             <Button x:Name="AboutRow" Classes="row" Command="{Binding OpenAboutCommand}">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Classes="rowTitle" Text="About" />
-                                    <TextBlock Grid.Column="1" Text="›" FontSize="18" Opacity="0.5" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Path Classes="rowIcon" Data="{StaticResource AboutIcon}" />
+                                    <TextBlock Grid.Column="1" Classes="rowTitle" Text="About" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="›" FontSize="18" Opacity="0.5" Margin="12,0,0,0" VerticalAlignment="Center" />
                                 </Grid>
                             </Button>
                         </StackPanel>

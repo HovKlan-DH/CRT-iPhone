@@ -29,7 +29,7 @@ public sealed class HardwareListPageTests : IDisposable
     // No navigation bar (owner's choice, 2026-12-15): at the top, a card with the app's icon and,
     // beside it, its name - on one line (owner requests, 2026-12-15), made smaller rather than
     // wrapped on a narrow iPhone - what the app is and how much the list holds; right of an iPad's
-    // window controls. No gear: Settings is a section under the computers, its row like theirs,
+    // window controls. No gear button: Settings is a section under the computers, its row like theirs,
     // there before the list has come too. On an iPad's wide screen, the card in the page's column
     // in the middle (version 1.1.0): 672 wide, its left edge moved right only where the window
     // controls reach past the column.
@@ -118,6 +118,25 @@ public sealed class HardwareListPageTests : IDisposable
                     [["Settings", "›"], ["Send feedback", "›"], ["About", "›"]],
                     more.Select(row => row.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).ToArray()));
                 Assert.Equal([new Thickness(0, 0, 0, 1), new Thickness(0, 0, 0, 1), new Thickness(0)], more.Select(row => row.BorderThickness));
+
+                // Each with its own icon before its title, lines in the muted text's colour (owner's
+                // choice, 2026-12-18) - the titles in one column, level with their icons.
+                Assert.True(page.TryFindResource("Text_Muted_Fg", page.ActualThemeVariant, out object? muted));
+
+                foreach ((Button row, string key) in more.Zip(["SettingsIcon", "FeedbackIcon", "AboutIcon"]))
+                {
+                    Avalonia.Controls.Shapes.Path drawing = row.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single();
+                    Assert.True(page.TryFindResource(key, out object? lines));
+                    Assert.Same(lines, drawing.Data);
+                    Assert.Same(muted, drawing.Stroke);
+
+                    Rect drawingAt = HardwareListPageTests.OnScreen(drawing, window);
+                    Rect titleAt = HardwareListPageTests.OnScreen(row.GetVisualDescendants().OfType<TextBlock>().First(), window);
+                    Assert.Equal(lastComputerAt.Left + 16, drawingAt.Left, precision: 3);
+                    Assert.Equal(24, drawingAt.Width, precision: 3);
+                    Assert.Equal(drawingAt.Right + 14, titleAt.Left, precision: 3);
+                    Assert.InRange(titleAt.Center.Y - drawingAt.Center.Y, -1, 1);
+                }
 
                 // Each opens what it names, from a tap out at its right end too.
                 var touch = new Touch(window);

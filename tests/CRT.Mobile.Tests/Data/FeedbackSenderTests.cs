@@ -89,7 +89,7 @@ public sealed class FeedbackSenderTests
     }
 
     // The device's two fields are the desktop's FeedbackContract.HardwareField and OsField
-    // (server 24.1.0), which the mail shows under "From:" (owner request, 2026-12-17).
+    // (server 24.1.0, and the live server's patch 12.1.2), which the mail shows under "From:" (owner request, 2026-12-17).
     [Fact]
     public void The_devices_fields_are_named_as_the_server_reads_them()
     {
