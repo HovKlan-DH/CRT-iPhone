@@ -279,7 +279,7 @@ public sealed class SchematicPageTests : IDisposable
 
                 Assert.False(page.AutomaticallyApplySafeAreaPadding);
                 Assert.Equal(new Thickness(8 + 66, 8 + 24, 8 + 44 + 8, 8), page.FindControl<StackPanel>("OverPicture")!.Margin);
-                Assert.Equal(new Thickness(66, 24, 0, 0), page.FindControl<StatusPanel>("Status")!.Margin);
+                Assert.Equal(new Thickness(66, 0, 0, 0), page.FindControl<StatusPanel>("Status")!.Margin);
             }
             finally
             {

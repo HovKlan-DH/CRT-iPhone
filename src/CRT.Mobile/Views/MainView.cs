@@ -279,6 +279,13 @@ public sealed class MainView : NavigationPage, INavigator
 
     private void OnSafeAreaChanged(object? sender, SafeAreaChangedArgs e) => this.FitToScreen();
 
+    // *** A PAGE WHOSE BAR COMES OR GOES ASKS FOR ITS SAFE AREA AGAIN (found 2026-12-18 on an iPad
+    // turned sideways). *** The bar keeps the safe area's top to itself, and Avalonia 12.2.1's
+    // NavigationPage shares the safe area out anew only when it changes or another page comes, not
+    // when the page shows or hides its bar. An iPad's is the same upright and sideways, so the
+    // schematic sideways, without a bar, had "Keep screen on" over the status bar's battery.
+    public void ShareSafeArea() => this.UpdateContentSafeAreaPadding();
+
     // Every page below the status bar (StatusBar) and the bars' rows right of the window controls.
     private void FitToScreen()
     {

@@ -8,7 +8,7 @@ Everything here uses the **paid team** (Team ID `9Y4F7KJ2D2`) - in Xcode and on 
 "(Personal Team)" after the name. The free Personal Team keeps signing only the `.dev` app on your own iPhone (see
 CLAUDE.md).
 
-**Version 1.0.0, build 1, was submitted on 2026-12-15.**
+**Version 1.0.0, build 1, was submitted on 2026-12-15; version 1.1.0, build 2, on 2026-12-18.**
 
 ## Where things are in App Store Connect
 
@@ -84,19 +84,21 @@ and the Paid Apps Agreement (only needed to sell).
 
 ## Each upload
 
-7. **Raise the build number.** `ApplicationVersion` in `src/CRT.Mobile.iOS/CRT.Mobile.iOS.csproj` (**`1` was the
-   last uploaded**). Every upload needs a higher one than any build uploaded before - a rejected or never-released
+7. **Raise the build number.** `ApplicationVersion` in `src/CRT.Mobile.iOS/CRT.Mobile.iOS.csproj` (**`2` was the
+   last uploaded**, 1.1.0's, 2026-12-18). Every upload needs a higher one than any build uploaded before - a rejected or never-released
    one too - also when the version stays the same.
 8. **Build the .ipa** with the real bundle id (the project's own, so no `ApplicationId` here), signed for the App
-   Store:
+   Store - **from nothing**, so the first line takes the last Release build away (2026-12-18: built on top of earlier
+   ones, the file was 25 MB, without the symbols that make Apple's crash reports readable):
 
    ```sh
+   rm -rf src/CRT.Mobile.iOS/bin/Release src/CRT.Mobile.iOS/obj/Release
    dotnet publish src/CRT.Mobile.iOS/CRT.Mobile.iOS.csproj -c Release -r ios-arm64 \
      -p:CodesignKey="Apple Distribution: <your name> (<Team ID>)" \
      -p:CodesignProvision="CRT App Store"
    ```
 
-   The file is `src/CRT.Mobile.iOS/bin/Release/net10.0-ios/ios-arm64/publish/CRT.Mobile.iOS.ipa` (about 33 MB).
+   The file is `src/CRT.Mobile.iOS/bin/Release/net10.0-ios/ios-arm64/publish/CRT.Mobile.iOS.ipa` (about 33 MB - much less, and the symbols are missing).
    Check that it is the real app, not the `.dev` one:
 
    ```sh

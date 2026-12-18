@@ -324,6 +324,78 @@ public sealed class MainViewTests : IDisposable
         });
     }
 
+    // *** "KEEP SCREEN ON" SAT ON THE IPAD'S BATTERY (found 2026-12-18 in the iPad simulators). *** An
+    // iPad shows its status bar sideways too, where the schematic has no bar of its own - and the page
+    // was never told that the top of the safe area, which the bar had kept to itself, was now its own
+    // to keep clear of. Upright again the bar has it back, and the page must not add it a second time.
+    [Fact]
+    public void Sideways_on_an_iPad_what_is_over_the_picture_keeps_below_the_status_bar()
+    {
+        UiTest.Run(() =>
+        {
+            (Window window, MainView main) = this.Start();
+
+            try
+            {
+                // The same safe area upright and sideways, as on an iPad: no change of it tells anyone of the turn.
+                main.SafeAreaPadding = new Thickness(0, 24, 0, 20);
+
+                BoardFile board = Fixtures.Board();
+                DataClient data = this.server.ClientCachingIn(this.cache.Path);
+                var model = new SchematicViewModel(data, main, this.settings, board, Fixtures.BoardTitle, board.Schematics[0], new BoardTraces(data, board));
+                this.server.Offline = true;
+                SchematicPage page = MainViewTests.Open<SchematicPage>(main, model);
+                UiTest.WaitFor(() => model.Problem is not null);
+                Control corner = page.FindControl<Control>("ScreenCorner")!;
+                ZoomImage picture = page.FindControl<ZoomImage>("Picture")!;
+                StatusPanel status = page.FindControl<StatusPanel>("Status")!;
+                Rect Where(Control control) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
+                Assert.Equal(new Thickness(0, 0, 0, 20), page.SafeAreaPadding);
+                Size upright = new(window.Width, window.Height);
+
+                // With a message at the top, as here without a connection, that keeps clear of it, and the picture is under it.
+                (window.Width, window.Height) = (1180, 820);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.True(status.Bounds.Height > 0);
+                Assert.Equal(24, Where(status).Top);
+                Assert.Equal(Where(status).Bottom, Where(picture).Top);
+                Assert.Equal(Where(picture).Top + 8, Where(page.FindControl<Control>("KeepScreenOnButton")!).Top);
+
+                this.server.Offline = false;
+                model.LoadCommand.Execute(null);
+                UiTest.WaitFor(() => model is { Problem: null, IsLoading: false });
+
+                for (int turn = 1; turn <= 2; turn++)
+                {
+                    (window.Width, window.Height) = (1180, 820);
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+
+                    Assert.False(NavigationPage.GetHasNavigationBar(page));
+                    Assert.Equal(new Thickness(0, 24, 0, 20), page.SafeAreaPadding);
+
+                    // Kept clear of once, and the picture under the status bar still, to every edge.
+                    Assert.Equal(new Rect(0, 0, 1180, 820), Where(picture));
+                    Assert.Equal(8 + 24, Where(page.FindControl<Control>("KeepScreenOnButton")!).Top);
+                    Assert.Equal(8 + 24, Where(page.FindControl<StackPanel>("OverPicture")!).Top);
+
+                    (window.Width, window.Height) = (upright.Width, upright.Height);
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+
+                    Assert.True(NavigationPage.GetHasNavigationBar(page));
+                    Assert.Equal(new Thickness(0, 0, 0, 20), page.SafeAreaPadding);
+                    Assert.Equal(new Thickness(8), corner.Margin);
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void A_theme_tapped_in_settings_turns_the_app_at_once()
     {

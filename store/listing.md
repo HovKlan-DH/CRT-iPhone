@@ -25,7 +25,13 @@ The texts below name the iPad from 1.1.0 on; the version in the App Store is 1.0
 | Price | Free |
 | Availability | All countries and regions - iPhone and iPad only: not on Apple silicon Macs, not on Apple Vision Pro (both unticked 2026-12-17) |
 
-## Version 1.0.0
+## The version page (1.1.0)
+
+**What's New in This Version** (4000, required for every update):
+
+> • Now made for the iPad too: a board's schematics side by side, and the schematic on the whole screen when you turn the iPad sideways
+> • Zoom in to the same level as in the desktop application
+> • Feedback you send now tells which device and iOS version you use, so a problem is easier to find
 
 **Promotional text** (170 - can be changed at any time, without a review):
 

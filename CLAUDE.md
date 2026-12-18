@@ -201,7 +201,10 @@ now and Android later. It is the project owner's first App Store app.
   component panel beside the schematic, with the bar kept, was built first and taken out. The simulator cannot
   turn an iPad: `CRT_LANDSCAPE` turns it only with `UIRequiresFullScreen` set in `Info.plist` for the try (and
   taken out again) - iPadOS refuses a windowed app's own turn ("The current windowing mode does not allow for
-  programmatic changes to interface orientation"). **Turned
+  programmatic changes to interface orientation"). A copy of the built simulator app is enough, so `Info.plist` stays
+  as it is: `plutil -replace UIRequiresFullScreen -bool YES <copy>.app/Info.plist`, then `codesign -f -s - <copy>.app`.
+  **A page that shows or hides its bar calls `MainView.ShareSafeArea`** (2026-12-18): Avalonia leaves the safe area's
+  top with the bar that went, and the schematic sideways had "Keep screen on" over the iPad's battery. **Turned
   so, iOS gave a 13" iPad a safe area 10 pt high at the top under a status bar 32 pt high** (2026-12-16), and every
   bar's subtitle was drawn under the status bar's date: the iOS app adds the difference to the safe area
   (`src/CRT.Mobile.iOS/IosStatusBar.cs`, UIKit's `AdditionalSafeAreaInsets`, handed to the shared project as
@@ -363,7 +366,8 @@ can miss it.
 
 **The app runs on iOS 17 and later** (`SupportedOSPlatformVersion` and Info.plist's `MinimumOSVersion`, kept the
 same), the oldest it was seen working on: every page in the simulators "CRT iPhone SE2 iOS 17.5" and "CRT iPhone Xs
-iOS 18.2" on 2026-12-13. Xcode 27.2 downloads no simulator older than iOS 26 (`xcodebuild -downloadPlatform` says
+iOS 18.2" on 2026-12-13, and 1.1.0's in the iPad (10th generation) and iPad mini (6th generation) on iPadOS 17.5 on
+2026-12-18. Xcode 27.2 downloads no simulator older than iOS 26 (`xcodebuild -downloadPlatform` says
 "not available"); those two came as `.dmg` files from developer.apple.com/download/all, signed in (17.5 the oldest
 there), installed with `xcrun simctl runtime add <dmg>`. iOS 15 and 16, where the iPhone 6s to X stop, could not be
 tried, so they are left out. Lowering the minimum later needs such a try first.

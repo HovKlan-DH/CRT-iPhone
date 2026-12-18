@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 using CRT.Mobile.Logic;
 using CRT.Mobile.ViewModels;
 
@@ -39,6 +40,7 @@ public partial class SchematicPage : ContentPage
 
         this.Layout.SizeChanged += (_, _) => this.SizeSheet();
         this.SizeChanged += (_, e) => this.FitTo(e.NewSize);
+        this.Status.SizeChanged += (_, _) => this.PlaceOverPicture();
         this.Handle.PointerPressed += this.OnHandlePressed;
         this.Handle.PointerMoved += this.OnHandleMoved;
         this.Handle.PointerReleased += this.OnHandleReleased;
@@ -74,6 +76,7 @@ public partial class SchematicPage : ContentPage
         NavigationPage.SetHasNavigationBar(this, !sideways);
         this.Footer.IsVisible = !sideways;
         this.AutomaticallyApplySafeAreaPadding = !sideways;
+        this.FindAncestorOfType<MainView>()?.ShareSafeArea();
         this.Picture.FillsWidth = sideways;
 
         // With no back arrow, the swipe from the left edge is the way back - as on every page.
@@ -88,15 +91,21 @@ public partial class SchematicPage : ContentPage
     // right upright, and at the top right sideways (owner request, 2026-12-15 - it was the bottom
     // left), its note on its left both ways. Sideways, the traces' note and the traced bar over the
     // picture's top stop short of it, or the bar's Clear would be under it.
+    //
+    // The safe area's top (an iPad's status bar, sideways) is kept clear of once: by the page's message -
+    // loading, a problem - while it shows one, the picture starting under it, and else by what is over
+    // the picture. The message's margin counts with nothing to say too, and moved the picture down.
     private void PlaceOverPicture()
     {
         bool edgeToEdge = !this.AutomaticallyApplySafeAreaPadding;
         Thickness safe = edgeToEdge ? this.SafeAreaPadding : default;
         double controls = edgeToEdge ? WindowControls.Width?.Invoke() ?? 0 : 0;
         double corner = edgeToEdge ? this.KeepScreenOnButton.Width + 8 : 0;
-        this.Status.Margin = new Thickness(safe.Left + controls, safe.Top, safe.Right, 0);
-        this.OverPicture.Margin = new Thickness(8 + safe.Left + controls, 8 + safe.Top, 8 + safe.Right + corner, 8);
-        this.ScreenCorner.Margin = new Thickness(8 + safe.Left, 8 + safe.Top, 8 + safe.Right, 8 + safe.Bottom);
+        bool saysSomething = this.Status.Bounds.Height > 0;
+        double top = saysSomething ? 0 : safe.Top;
+        this.Status.Margin = new Thickness(safe.Left + controls, saysSomething ? safe.Top : 0, safe.Right, 0);
+        this.OverPicture.Margin = new Thickness(8 + safe.Left + controls, 8 + top, 8 + safe.Right + corner, 8);
+        this.ScreenCorner.Margin = new Thickness(8 + safe.Left, 8 + top, 8 + safe.Right, 8 + safe.Bottom);
         this.ScreenCorner.VerticalAlignment = edgeToEdge ? VerticalAlignment.Top : VerticalAlignment.Bottom;
     }
 
