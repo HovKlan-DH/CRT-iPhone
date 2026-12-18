@@ -225,7 +225,8 @@ copy is shown instead.
   `BoardViewContract`, `BoardViewRules`, `BoardViewOutbox`, `BoardViewReporter`, `Main.BoardViews`,
   `OnlineServices.DescribeMachine`, `OnlineServices.CheckIn` and `UserSettings`' check-in day and day number;
   `CacheCleanup` = the "Delete orphan and non-used files" rule, `DataManager.DeleteOrphanAndUnusedFilesAsync` with
-  `CollectAllReferencedDataFiles`; `Logic/FileSizeWording` = `Handlers/Maintainer/FileSizeWording`), this app
+  `CollectAllReferencedDataFiles`; `Logic/FileSizeWording` = `Handlers/Maintainer/FileSizeWording`;
+  `ZoomView.MostTimesWhole` = `AppConfig.SchematicsMaxZoom`, how far in a picture zooms), this app
   changes with it.
 - **Usage statistics** (owner decision, 2026-12-11): the desktop CRT's launch check-in and its board views (a board
   page open 10 s, pages further in included), sent to the same server by `Data/UsageReporter.cs`, with a Settings

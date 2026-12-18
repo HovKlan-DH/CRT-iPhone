@@ -6,9 +6,14 @@ namespace CRT.Mobile.Logic;
 // THE ZOOM ARITHMETIC OF A PICTURE IN A VIEWPORT - ZoomImage's, kept apart so it can be tested.
 //
 // Scale is screen points per picture pixel, and Offset is where the picture's top-left corner
-// is in the viewport. The picture can be zoomed out until it fits whole, and in to MostZoom;
+// is in the viewport. The picture can be zoomed out until it fits whole, and in to MaxScale;
 // it never leaves a gap at an edge it could cover, and a side narrower than the viewport is
 // centred.
+//
+// *** AS FAR IN AS THE DESKTOP CRT (owner report, 2026-12-18: "I cannot zoom in to the same
+// level as on my desktop version"). *** MostTimesWhole times the whole picture, whatever its
+// pixels. The limit was MostZoom alone, which goes by the picture's pixels: the CPC 664's
+// "PCB Top", 1600 x 595, stopped at 6 times on an iPhone 13 mini, and at 2 on a 13" iPad.
 //
 // Fitted, a picture is shown whole - or, with FillsWidth (the schematic turned sideways; owner
 // report, 2026-12-13: "in landscape mode it does not utilize the full width"), across the whole
@@ -18,7 +23,12 @@ namespace CRT.Mobile.Logic;
 // ###########################################################################################
 internal sealed class ZoomView
 {
-    // The closest a picture is zoomed: 1.5 screen points per picture pixel.
+    // The closest a picture is zoomed: this many times the whole picture - the desktop CRT's
+    // AppConfig.SchematicsMaxZoom.
+    public const double MostTimesWhole = 20;
+
+    // Or this many screen points per picture pixel, where that is closer: a picture of 6000
+    // pixels across on an iPhone held upright.
     public const double MostZoom = 1.5;
 
     // How much of its height a picture filling the width keeps in view, at the least.
@@ -45,10 +55,6 @@ internal sealed class ZoomView
 
             if (fitted)
                 this.Fit();
-            else
-                this.Scale = Math.Clamp(this.Scale, this.WholeScale, this.MaxScale);
-
-            this.KeepInView();
         }
     }
 
@@ -69,7 +75,7 @@ internal sealed class ZoomView
         }
     }
 
-    public double MaxScale => Math.Max(this.FitScale, ZoomView.MostZoom);
+    public double MaxScale => Math.Max(this.WholeScale * ZoomView.MostTimesWhole, ZoomView.MostZoom);
 
     public bool IsFitted => this.Scale <= this.FitScale * 1.0001;
 
@@ -84,7 +90,8 @@ internal sealed class ZoomView
 
     // A new viewport (the phone turned, the status row over the picture come or gone): a fitted
     // picture stays fitted and one pinched out to whole stays whole, at the new size; any other
-    // keeps its zoom - one pinched part of the way out from filling the width too. Either way the
+    // keeps its zoom - one pinched part of the way out from filling the width too, and one closer
+    // than a smaller viewport's MaxScale (the panel opened, the phone turned). Either way the
     // picture point in the middle of the screen stays there, as far as the picture's edges let
     // it: a picture filling the width, moved up to its top rows, is not put back in the middle
     // of its height.
@@ -95,7 +102,7 @@ internal sealed class ZoomView
         Point middle = this.ToImage(new Point(this.Viewport.Width / 2, this.Viewport.Height / 2));
 
         this.Viewport = viewport;
-        this.Scale = fitted ? this.FitScale : whole ? this.WholeScale : Math.Clamp(this.Scale, this.WholeScale, this.MaxScale);
+        this.Scale = fitted ? this.FitScale : whole ? this.WholeScale : Math.Max(this.Scale, this.WholeScale);
         this.Offset = new Vector((viewport.Width / 2) - (middle.X * this.Scale), (viewport.Height / 2) - (middle.Y * this.Scale));
         this.KeepInView();
     }
@@ -111,12 +118,13 @@ internal sealed class ZoomView
     }
 
     // Zooms by `factor`, keeping the picture point under `viewPoint` where it is - the point
-    // between two pinching fingers, or under the mouse.
+    // between two pinching fingers, or under the mouse. One already closer than MaxScale
+    // (SetViewport) comes no closer, and goes out from where it is rather than jumping to it.
     public void ZoomAt(Point viewPoint, double factor)
     {
         Point imagePoint = this.ToImage(viewPoint);
 
-        this.Scale = Math.Clamp(this.Scale * factor, this.WholeScale, this.MaxScale);
+        this.Scale = Math.Clamp(this.Scale * factor, this.WholeScale, Math.Max(this.MaxScale, this.Scale));
         this.Offset = new Vector(viewPoint.X - (imagePoint.X * this.Scale), viewPoint.Y - (imagePoint.Y * this.Scale));
         this.KeepInView();
     }

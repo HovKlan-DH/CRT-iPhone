@@ -16,11 +16,12 @@ The app shows this file on its "About" page, and its newest version must be the 
 > Something every user must know before updating.
 -->
 
-# 1.1.0, 2026-December-17
+# 1.1.0, 2026-December-18
 -------------------------
 - **Application**
   - Added better support for iPad
   - Changed feedback to also send the device's model and iOS version
+  - Changed zoom to go as far in as in the desktop version
 
 # 1.0.0, 2026-December-15
 -------------------------

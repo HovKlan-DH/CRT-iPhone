@@ -61,6 +61,47 @@ public sealed class ZoomViewTests
         Assert.Equal(ZoomView.MostZoom, view.Scale);
     }
 
+    // *** A SMALL PICTURE ZOOMED IN FAR LESS THAN ON THE DESKTOP (owner report, 2026-12-18). *** The
+    // CPC 664's "PCB Top", 1600 x 595, stopped at 6.4 times the whole picture on an iPhone 13 mini
+    // and at 2.3 on a 13" iPad, where the desktop CRT goes to 20.
+    [Theory]
+    [InlineData(375, 600)]
+    [InlineData(1032, 1200)]
+    public void A_picture_of_few_pixels_zooms_in_as_far_as_on_the_desktop(double width, double height)
+    {
+        var view = new ZoomView();
+        view.SetViewport(new Size(width, height));
+        view.SetImage(new Size(1600, 595));
+        double whole = view.Scale;
+
+        view.ZoomAt(new Point(width / 2, height / 2), 1000);
+
+        Assert.Equal(20 * whole, view.Scale, precision: 9);
+    }
+
+    // The furthest in goes by the screen's size, but a smaller one - the component's panel opened,
+    // the phone turned - does not zoom a picture out; a pinch then goes on from where it is, out
+    // and no further in.
+    [Fact]
+    public void A_smaller_viewport_keeps_the_closest_zoom_and_a_pinch_goes_on_from_it()
+    {
+        var view = new ZoomView();
+        view.SetViewport(new Size(1032, 1200));
+        view.SetImage(new Size(3392, 2979));
+        view.ZoomAt(new Point(516, 600), 1000);
+        double closest = view.Scale;
+
+        view.SetViewport(new Size(1032, 500));
+        Assert.True(view.MaxScale < closest, "The panel leaves less room, and so a lower limit.");
+        Assert.Equal(closest, view.Scale, precision: 9);
+
+        view.ZoomAt(new Point(516, 250), 1.1);
+        Assert.Equal(closest, view.Scale, precision: 9);
+
+        view.ZoomAt(new Point(516, 250), 0.9);
+        Assert.Equal(closest * 0.9, view.Scale, precision: 9);
+    }
+
     [Fact]
     public void Dragging_never_leaves_a_gap_at_an_edge_the_picture_covers()
     {
