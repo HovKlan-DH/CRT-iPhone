@@ -8,7 +8,7 @@ App Store Connect requires (December 2026) - the first three are what most peopl
 with the iPad: `screenshots/ipad/` (2064 x 2752 upright, 2752 x 2064 sideways) into the "iPad 13" display" box.
 From 1.1.0 every box takes the captioned pictures made from these (`screenshots/captioned/iphone/` and
 `screenshots/captioned/ipad/`; their captions and order in `screenshots/captions.txt`).
-The texts below name the iPad from 1.1.0 on; the version in the App Store is 1.0.0, iPhone only, until 1.1.0 is.
+The texts below name the iPad from 1.1.0 on, the version in the App Store since 2026-12-22.
 
 ## App information
 
@@ -33,7 +33,12 @@ The texts below name the iPad from 1.1.0 on; the version in the App Store is 1.0
 > • Zoom in to the same level as in the desktop application
 > • Feedback you send now tells which device and iOS version you use, so a problem is easier to find
 
-**Promotional text** (170 - can be changed at any time, without a review):
+**Promotional text** (170 - can be changed at any time, without a review), from 1.1.0's release day (owner decision,
+2026-12-17):
+
+> New: Classic Repair Toolbox now runs on the iPad - a board's schematics side by side, and the lists in a column on the big screen.
+
+Until then, and again once the iPad is no longer news:
 
 > Schematics, component details, oscilloscope baselines and KiCad traces for classic computers - the same data as the cross-platform Classic Repair Toolbox desktop app.
 

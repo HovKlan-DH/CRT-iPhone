@@ -8,7 +8,8 @@ Everything here uses the **paid team** (Team ID `9Y4F7KJ2D2`) - in Xcode and on 
 "(Personal Team)" after the name. The free Personal Team keeps signing only the `.dev` app on your own iPhone (see
 CLAUDE.md).
 
-**Version 1.0.0, build 1, was submitted on 2026-12-15; version 1.1.0, build 2, on 2026-12-18.**
+**Version 1.0.0, build 1, was submitted on 2026-12-15; version 1.1.0, build 2, on 2026-12-18, and in the App Store
+since 2026-12-22.**
 
 ## Where things are in App Store Connect
 
