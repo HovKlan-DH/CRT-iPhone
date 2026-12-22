@@ -156,8 +156,13 @@ In this order. `next-version.md` is the list of what changed; this is where each
    `screenshots/`, then `screenshots/medium/` made from them; the iPad's in `screenshots/ipad/` (from 1.1.0). From
    April 2027 the iPhone Duo pictures too. Then the captioned sets made again from them (from 1.1.0; CLAUDE.md),
    also when only a caption or the order changed - the order is `screenshots/captions.txt`'s lines.
-5. If the iOS project still has `<ValidateXcodeVersion>false</ValidateXcodeVersion>`, check whether .NET for iOS
-   has caught up with the installed Xcode (`dotnet workload list`), and take it out if so.
+5. .NET for iOS made for the installed Xcode: `dotnet workload list`'s ios version (27.3.x) against `xcodebuild
+   -version` (27.3). The App Store updates Xcode by itself, and the build then stops with "requires Xcode ..." until
+   `dotnet workload update` brings the matching .NET for iOS - which came a few days after Xcode 27.3 (2026-12-15 to
+   12-18); `<ValidateXcodeVersion>false</ValidateXcodeVersion>` in the iOS project bridged that gap, and was taken
+   out on 2026-12-22. A new .NET for iOS changes the first line of `src/CRT.Mobile/Licences/DotNetIos.txt` and its
+   row in `THIRD-PARTY-NOTICES.md`, and its licence text if that changed (the pack's own `LICENSE`, in
+   `~/.dotnet/packs/Microsoft.iOS.Sdk.net10.0_<version>/<version>/`).
 6. The certificate and profile still valid - both run to **2027-12-15**; after that, steps 3 - 4 again.
 
 **Build, upload, try:** steps 8 - 10.

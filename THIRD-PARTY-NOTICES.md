@@ -21,7 +21,7 @@ downloaded from classic-repair-toolbox.dk when it is opened; none of it ships wi
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) 8.4.2 | MIT | [CommunityToolkit.Mvvm.txt](src/CRT.Mobile/Licences/CommunityToolkit.Mvvm.txt) |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) 3.119.4 and HarfBuzzSharp 8.3.1.3, which Avalonia draws with, and the native Skia and HarfBuzz libraries inside them | MIT; the native libraries' parts each under their own license (BSD, Apache 2.0, FreeType, libpng, zlib, ICU and others - all in the text) | [SkiaSharp.txt](src/CRT.Mobile/Licences/SkiaSharp.txt) |
 | [.NET](https://github.com/dotnet/runtime) 10.0.16, the runtime the app runs on | MIT; its parts each under their own license (all in the text) | [DotNet.txt](src/CRT.Mobile/Licences/DotNet.txt) |
-| [.NET for iOS](https://github.com/dotnet/macios) 27.2 (`Microsoft.iOS`) | MIT | [DotNetIos.txt](src/CRT.Mobile/Licences/DotNetIos.txt) |
+| [.NET for iOS](https://github.com/dotnet/macios) 27.3 (`Microsoft.iOS`) | MIT | [DotNetIos.txt](src/CRT.Mobile/Licences/DotNetIos.txt) |
 
 Each asks for its copyright and license notices to go with every copy of the app, which the About
 page's Licences do.

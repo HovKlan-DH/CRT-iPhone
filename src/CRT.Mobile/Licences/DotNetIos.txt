@@ -1,4 +1,4 @@
-.NET for iOS 27.2 (Microsoft.iOS), which the app is built with.
+.NET for iOS 27.3 (Microsoft.iOS), which the app is built with.
 https://github.com/dotnet/macios
 
 Its licence, as the iOS SDK carries it.
