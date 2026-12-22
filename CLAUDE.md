@@ -69,7 +69,9 @@ now and Android later. It is the project owner's first App Store app.
 - **Licensed GPL v3 with an app store permission** (`LICENSE`, owner's decision, 2026-12-11): the official
   GPL text, then a section 7 permission to pass the app on through an app store, in the desktop CRT's layout.
   Public on GitHub (`HovKlan-DH/CRT-iPhone`), its `README.md` only pointing to the desktop CRT's project page - the
-  main page (owner request, 2026-12-13); `.gitignore` keeps `.claude/` and Apple signing files out. The
+  main page (owner request, 2026-12-13) - and the App Store's badge linking to the app (owner request, 2026-12-22;
+  `store/app-store-badge.svg`, Apple's "Download on the App Store" as Apple gives it, never changed, 40 px high, with
+  Apple's credit line at the bottom, as is the desktop README's); `.gitignore` keeps `.claude/` and Apple signing files out. The
   app shows its licence and every shipped component's on About > Licences (`Logic/Licences.cs`, the texts in
   `src/CRT.Mobile/Licences/`, each copied from the component's own files, its header naming the version), and
   `THIRD-PARTY-NOTICES.md` lists them. **A package added or upgraded changes its text, `Licences.All` and that
